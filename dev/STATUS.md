@@ -7,10 +7,10 @@
 
 | Agente | Ola | Estado | Entregado | Bloqueos / notas |
 |---|---|---|---|---|
-| `backend-core` | 0 | `pending` | — | — |
-| `database` | 0 | `pending` | — | — |
-| `api` (OpenAPI) | 0 | `pending` | — | — |
-| `devops` | 0 | `pending` | — | — |
+| `backend-core` | 0 | `done` | `go.mod`/`go.sum`, domain, config, platform, app, CLI, web embed, ADR 0001–0005 | build/test/vet green; `/healthz` 200, `/readyz` 503, `/metrics` 200 without DB |
+| `database` | 0 | `done` | Migraciones 00001/00002 + timescale opcional, 11 query files, sqlc store + adaptadores + tests | build/test/vet green; integración con testcontainers omitida (Docker no disponible) |
+| `api` (OpenAPI) | 0 | `done` | `api/openapi.yaml` (30 paths / 46 ops), `oapi-codegen.yaml`, chi server generado | generador fijado a v2.6.0 por compatibilidad con runtime v1.2.0 |
+| `devops` | 0 | `done` | Taskfile, Dockerfile(s), compose, CI, golangci, env example, LICENSE AGPL-3.0, README raíz, seed | 5 hallazgos de lint en código de otros scopes; Docker no ejecutado |
 | `auth` | 1 | `pending` | — | — |
 | `checkers` | 1 | `pending` | — | — |
 | `scheduler-status` | 1 | `pending` | — | — |
@@ -68,7 +68,125 @@ Añade una entrada al terminar tu tarea:
 - Riesgos / deuda:
 ```
 
-_(vacío)_
+### 2026-11-12 backend-core — done
+- Entregado:
+  - `go.mod` (module `statman`, `go 1.23.0`) + `go.sum` with every approved dependency.
+  - `apps/server/internal/domain/{entities,errors,ports,validation}.go` + validation tests.
+  - `apps/server/internal/config/config.go` + tests (defaults, overrides, validation errors).
+  - `apps/server/internal/platform/{logger,db,metrics,httpserver,clock,migrate}` + tests for
+    `httpserver`, `clock` and `migrate`; `platform/tools/tools.go` keeps unused approved
+    dependencies in `go.mod` behind the `tools` build tag.
+  - `apps/server/internal/app/app.go` (composition root, health/readiness/metrics, buildX hooks).
+  - `apps/server/cmd/statman/main.go` (`serve`, `migrate up|down`, `version`, graceful shutdown).
+  - `apps/server/web/embed.go`, `apps/server/web/dist/index.html` placeholder.
+  - `docs/adr/0001-modular-monolith.md` … `0005-ssr-status-page.md`.
+- Comandos ejecutados:
+  - `go mod tidy` → OK. Transitive versions pinned so every module reports Go ≤ 1.23
+    (notably Docker `+incompatible` deps: otel `v1.31.0`, grpc `v1.69.4`, genproto 2024-10-21).
+  - `go build ./...` → OK.
+  - `go test ./...` → OK (config, domain, clock, httpserver, migrate).
+  - `go vet ./...` → OK.
+  - Binary smoke test with dummy DSN and `STATMAN_AUTO_MIGRATE=false`: `/healthz` 200,
+    `/readyz` 503, `/metrics` 200, `statman version` prints build metadata.
+- Decisiones dentro del scope:
+  - `platform` split into small subpackages: `logger`, `db`, `metrics`, `httpserver`, `clock`,
+    `migrate`.
+  - `config.Load()` delegates to exported `LoadFrom(LookupFunc)` so tests never touch real env.
+  - Readiness pings the pool with a 2s timeout. Startup logs a warning when the DB is down
+    instead of failing, so liveness works without DB.
+  - `STATMAN_AUTO_MIGRATE=true` runs goose before serving and fails fast; set it to `false`
+    when starting without a database.
+  - Migrations live in `db/migrations` (`platform/migrate.DefaultDir`); CLI exposes
+    `statman migrate up|down`.
+  - Domain validation rejects intervals < 10s and timeouts < 1ms; tags are trimmed/deduplicated.
+- Handoff:
+  - `database`: implement domain ports in `internal/store`; migrations go in `db/migrations`
+    (goose Up/Down). `platform/db.WithTx(ctx, pool, fn)` is available for atomic result+state.
+    Wave 2 wiring hook is `App.buildStores`.
+  - `auth`: use `Config.SessionSecret`, `Config.CookieSecure`, seed-admin env vars, `Clock`
+    (`App.Clock()`) and `platform/logger`. Wave 2 hook is `App.buildAuth`.
+  - `scheduler-status`: use `domain.Clock`; `platform/metrics` already exposes
+    `statman_checks_total{type,status}`, `statman_check_duration_seconds{type}` and
+    `statman_monitors`. Wave 2 hook is `App.buildScheduler`.
+  - `api`: domain types/ports are frozen; base chi router comes from `httpserver.NewRouter`
+    (RequestID, RealIP, Recoverer, request log, security headers). Mount `/api/v1` and the SPA
+    from `web.FS` / `web.Dist()` inside `App.buildAPI`; `/healthz`, `/readyz`, `/metrics`
+    already exist.
+- Riesgos / deuda:
+  - Do not run `go get -u`: newer transitive versions (otel, grpc, x/*) require Go 1.24–1.26.
+    Keep the pinned versions for the Go 1.23 contract.
+  - `STATMAN_AUTO_MIGRATE` defaults to `true`, so a normal `serve` needs a reachable DB.
+  - Metrics registry only exposes Statman metrics (no Go/process collectors yet).
+  - `buildStores/buildAuth/buildScheduler/buildAPI` are intentional no-ops until Wave 2.
+  - No `app` package tests yet; health/readiness behaviour was verified by process smoke test.
+
+### 2026-11-12 database — done
+- Entregado:
+  - `db/migrations/00001_init.sql` (esquema completo + goose Up/Down), `00002_seed_roles.sql`,
+    `optional/00010_timescale.sql`.
+  - `db/queries/*.sql` (auth, monitors, groups, results, state, statuspages, workspace, audit,
+    incidents, maintenance, retention).
+  - `sqlc.yaml` + `apps/server/internal/store/**` generado y adaptadores manuales que implementan
+    todos los puertos de `internal/domain/ports.go`.
+  - `ApplyResult` atómico (CTE con `platform/db.WithTx`): inserta resultado, actualiza estado y
+    devuelve `status_changed`.
+- Comandos ejecutados:
+  - `go run github.com/sqlc-dev/sqlc/cmd/sqlc@latest generate` → OK, sin cambios en `go.mod`.
+  - `go build ./...`, `go test ./...`, `go vet ./...`, `gofmt` → OK.
+  - Integración testcontainers → skip claro (`rootless Docker is not supported on Windows`).
+- Decisiones dentro del scope:
+  - sqlc parsea directamente las migraciones goose; no se añadió `db/schema.sql`.
+  - Override de punteros movido al `go_type` anidado (sqlc v1.31.1 rechaza `pointer` a nivel de override).
+  - `DailyUptime` cuenta `up` y `degraded` como disponibles.
+- Handoff:
+  - `auth`: usar `store.Repositories.Users/Roles/Sessions/APITokens/Audit`; emails ya normalizados.
+  - `scheduler-status`: `Monitors.ListDue` + `UpdateNextRun`; `States.ApplyResult` (incluye degraded
+    por latencia).
+  - `statuspage`: `Repositories.StatusPages` y `Workspace`.
+  - `api`: cursores opacos de `store`; límites 50/500.
+- Riesgos / deuda:
+  - Sin ejecución real de migraciones/integración en este entorno (Docker no disponible).
+
+### 2026-11-12 api (OpenAPI) — done
+- Entregado:
+  - `api/openapi.yaml` (OpenAPI 3.1, 30 paths / 46 operaciones) con todos los endpoints, permisos,
+    RFC 7807, paginación, descriptores, configs HTTP/TCP/ICMP, status page público, SSE opcional.
+  - `api/oapi-codegen.yaml` + `apps/server/internal/api/oapi/api.gen.go` generado.
+- Comandos ejecutados:
+  - `oapi-codegen@v2.6.0` → OK; regeneración idéntica (SHA-256 estable).
+  - `go build ./...`, `go vet ./...`, `go test ./...` → OK.
+  - Validación con `kin-openapi@v0.142.0` y `openapi-typescript@7.13.0` → OK.
+- Decisiones dentro del scope:
+  - Generador fijado a v2.6.0 porque v2.7+ requiere `oapi-codegen/runtime` más nuevo que el pineado.
+  - Colecciones no paginadas usan envelope `{ "items": [...] }`.
+  - `Monitor.state` opcional en el schema compartido.
+- Handoff:
+  - `frontend`: generar `schema.d.ts` con `openapi-typescript`; `Monitor.config` es `oneOf` y se
+    selecciona por `Monitor.type`.
+  - Wave 2 API: implementar `oapi.ServerInterface`; ojo con PATCH nullable (presencia de campo) y con
+    `/status/{slug}.json` (lo enruta `statuspage`).
+- Riesgos / deuda:
+  - Si se quiere `@latest`, hay que subir `oapi-codegen/runtime` y regenerar.
+
+### 2026-11-12 devops — done
+- Entregado:
+  - `Taskfile.yml`, `Dockerfile`, `Dockerfile.agent`, `.dockerignore`, `deploy/docker-compose.yml`,
+    `deploy/seed.dev.sql`, `.github/workflows/ci.yml`, `.golangci.yml`, `.editorconfig`, `.gitignore`,
+    `.env.example`, `LICENSE` (AGPL-3.0) y `README.md` raíz.
+- Comandos ejecutados:
+  - YAML parse OK; compose validado contra JSON Schema oficial (Docker CLI no disponible).
+  - `actionlint` OK; `task --list` y `task --dry` OK.
+  - `gofmt -l`, `go build`, `go vet`, `go test` → OK.
+- Decisiones dentro del scope:
+  - Runtime distroless nonroot; Node 22 + pnpm; perfil `timescale` aditivo con `STATMAN_DB_HOST`.
+  - CI usa servicio Postgres y `TESTCONTAINERS=disabled`.
+- Handoff:
+  - `qa`: integration con `//go:build integration`, `STATMAN_DATABASE_URL`, migraciones antes del server.
+  - `master`: ejecutar compose en un entorno con Docker y actualizar esta fila.
+- Riesgos / deuda:
+  - 5 hallazgos de lint en scopes ajenos: `config.go:54` G101, `store/mapping.go:27,46` y
+    `store/results.go:73` G115, `platform/migrate/migrate.go:8` revive, `httpserver.go:75` SA1019.
+  - Build de imagen no ejercitado (Docker no disponible y `apps/web` aún no existe).
 
 ## 6. Notas del orquestador
 
