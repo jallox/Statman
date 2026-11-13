@@ -1,0 +1,6 @@
+package: oapi
+output: apps/server/internal/api/oapi/api.gen.go
+generate:
+  chi-server: true
+  models: true
+  embedded-spec: true

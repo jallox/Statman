@@ -1,0 +1,2860 @@
+openapi: 3.1.0
+info:
+  title: Statman API
+  version: 1.0.0
+  description: |
+    Statman is a self-hosted service monitoring platform. This document is the
+    authoritative HTTP contract for the dashboard, the public status page and
+    API clients.
+
+    - Dashboard endpoints live under `/api/v1`.
+    - Authentication uses the `statman_session` cookie or `Authorization: Bearer <api_token>`.
+    - State-changing requests authenticated with the session cookie must send `X-CSRF-Token`.
+    - Errors use RFC 7807 (`application/problem+json`).
+    - Collection pagination uses `?limit=50&cursor=<opaque>` and returns `next_cursor`.
+    - Timestamps are RFC 3339 UTC; identifiers are UUID strings.
+  license:
+    name: AGPL-3.0
+servers:
+  - url: /
+    description: Same origin as the Statman server.
+tags:
+  - name: Auth
+    description: Login, logout, current session and password changes.
+  - name: Monitors
+    description: Monitor CRUD, on-demand checks, results, uptime and checker descriptors.
+  - name: Monitor Groups
+    description: Monitor grouping.
+  - name: Status Pages
+    description: Status page CRUD and component management.
+  - name: Users
+    description: User administration.
+  - name: Roles
+    description: Built-in and custom role listing.
+  - name: API Tokens
+    description: Personal API token management.
+  - name: Audit
+    description: Immutable audit log.
+  - name: Settings
+    description: Workspace settings and branding.
+  - name: Events
+    description: Server-sent events for live dashboard updates.
+  - name: Public
+    description: Public status page and unauthenticated system endpoints.
+  - name: System
+    description: Health, readiness and metrics.
+
+paths:
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Create a session
+      description: |
+        Authenticates a user with email and password. On success the server sets
+        the `statman_session` cookie and returns the session CSRF token.
+        Public endpoint.
+      security: []
+      x-permission: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: owner@example.com
+              password: correct-horse-battery-staple
+      responses:
+        '200':
+          description: Session created.
+          headers:
+            Set-Cookie:
+              description: Session cookie (`statman_session`).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionInfo'
+              example:
+                user:
+                  id: 0f1f7d7e-4b7a-4c1e-9a3e-2f6f2f6a1b11
+                  email: owner@example.com
+                  name: Owner
+                  role_id: 8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+                  is_active: true
+                  created_at: '2026-01-01T00:00:00Z'
+                  updated_at: '2026-01-01T00:00:00Z'
+                  last_login_at: '2026-01-01T00:00:00Z'
+                csrf_token: 3n8Yb2k0m9Qp1sV5xZ7cR4tL6wJ0aH2e
+                expires_at: '2026-01-08T00:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Destroy the current session
+      description: Deletes the current session and clears the session cookie.
+      x-permission: authenticated
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFToken'
+      responses:
+        '204':
+          description: Session destroyed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: Get the current session
+      description: Returns the authenticated user and the CSRF token for this session.
+      x-permission: authenticated
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionInfo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/auth/change-password:
+    post:
+      tags: [Auth]
+      operationId: changePassword
+      summary: Change the current user password
+      description: Changes the password of the authenticated user.
+      x-permission: authenticated
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: Password changed.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/monitors:
+    get:
+      tags: [Monitors]
+      operationId: listMonitors
+      summary: List monitors
+      description: Lists monitors with optional filters and cursor pagination.
+      x-permission: monitor:read
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/GroupIDFilter'
+        - $ref: '#/components/parameters/EnabledFilter'
+        - $ref: '#/components/parameters/MonitorTypeFilter'
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Monitor page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMonitors'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Monitors]
+      operationId: createMonitor
+      summary: Create a monitor
+      description: |
+        Creates a monitor. `config` is validated against the JSON Schema exposed by
+        `GET /monitor-types` for the selected `type`.
+        Defaults: `interval_seconds=60`, `timeout_ms=10000`, `failure_threshold=3`,
+        `recovery_threshold=1`, `enabled=true`.
+      x-permission: monitor:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MonitorCreate'
+            example:
+              name: Example website
+              description: Public marketing site health.
+              type: http
+              config:
+                url: https://example.com/health
+                method: GET
+                expected_status: [200]
+                follow_redirects: true
+              interval_seconds: 60
+              timeout_ms: 10000
+              failure_threshold: 3
+              recovery_threshold: 1
+              enabled: true
+              tags: [web, production]
+      responses:
+        '201':
+          description: Monitor created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Monitor'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/monitors/{id}:
+    get:
+      tags: [Monitors]
+      operationId: getMonitor
+      summary: Get a monitor
+      description: Returns a monitor including its current state.
+      x-permission: monitor:read
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MonitorID'
+      responses:
+        '200':
+          description: Monitor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Monitor'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Monitors]
+      operationId: updateMonitor
+      summary: Update a monitor
+      description: Partial update. Only provided fields are changed; `null` clears nullable fields.
+      x-permission: monitor:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MonitorID'
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MonitorUpdate'
+      responses:
+        '200':
+          description: Monitor updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Monitor'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Monitors]
+      operationId: deleteMonitor
+      summary: Delete a monitor
+      description: Deletes a monitor. Returns 409 when the monitor is still referenced by a status page component.
+      x-permission: monitor:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MonitorID'
+        - $ref: '#/components/parameters/CSRFToken'
+      responses:
+        '204':
+          description: Monitor deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/monitors/{id}/check:
+    post:
+      tags: [Monitors]
+      operationId: runMonitorCheck
+      summary: Run a monitor check now
+      description: |
+        Executes a check immediately through the scheduler. The response contains the
+        resulting check result. Returns 409 when a check for the monitor is already
+        in progress.
+      x-permission: monitor:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MonitorID'
+        - $ref: '#/components/parameters/CSRFToken'
+      responses:
+        '200':
+          description: Check executed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/monitors/{id}/results:
+    get:
+      tags: [Monitors]
+      operationId: listMonitorResults
+      summary: List check results
+      description: |
+        Lists immutable check results for a monitor. `from`/`to` default to the last
+        24 hours. Results are ordered newest first and paginated by cursor.
+      x-permission: result:read
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MonitorID'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Check result page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCheckResults'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/monitors/{id}/uptime:
+    get:
+      tags: [Monitors]
+      operationId: getMonitorUptime
+      summary: Get daily uptime
+      description: Returns one entry per UTC day for the requested window, oldest first.
+      x-permission: result:read
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MonitorID'
+        - name: days
+          in: query
+          required: false
+          description: Number of days to include (1-365).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+            default: 90
+      responses:
+        '200':
+          description: Daily uptime series.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UptimeDayList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/monitor-types:
+    get:
+      tags: [Monitors]
+      operationId: listMonitorTypes
+      summary: List available monitor types
+      description: Returns checker descriptors, including the JSON Schema used to render monitor forms.
+      x-permission: monitor:read
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Checker descriptors.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DescriptorList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/monitor-groups:
+    get:
+      tags: [Monitor Groups]
+      operationId: listMonitorGroups
+      summary: List monitor groups
+      x-permission: group:read
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Monitor groups.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitorGroupList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Monitor Groups]
+      operationId: createMonitorGroup
+      summary: Create a monitor group
+      x-permission: group:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MonitorGroupCreate'
+      responses:
+        '201':
+          description: Monitor group created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitorGroup'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/monitor-groups/{id}:
+    get:
+      tags: [Monitor Groups]
+      operationId: getMonitorGroup
+      summary: Get a monitor group
+      x-permission: group:read
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MonitorGroupID'
+      responses:
+        '200':
+          description: Monitor group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitorGroup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Monitor Groups]
+      operationId: updateMonitorGroup
+      summary: Update a monitor group
+      x-permission: group:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MonitorGroupID'
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MonitorGroupUpdate'
+      responses:
+        '200':
+          description: Monitor group updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitorGroup'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Monitor Groups]
+      operationId: deleteMonitorGroup
+      summary: Delete a monitor group
+      x-permission: group:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MonitorGroupID'
+        - $ref: '#/components/parameters/CSRFToken'
+      responses:
+        '204':
+          description: Monitor group deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/status-pages:
+    get:
+      tags: [Status Pages]
+      operationId: listStatusPages
+      summary: List status pages
+      x-permission: statuspage:read
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Status pages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusPageList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Status Pages]
+      operationId: createStatusPage
+      summary: Create a status page
+      x-permission: statuspage:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusPageCreate'
+      responses:
+        '201':
+          description: Status page created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/status-pages/{id}:
+    get:
+      tags: [Status Pages]
+      operationId: getStatusPage
+      summary: Get a status page
+      x-permission: statuspage:read
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StatusPageID'
+      responses:
+        '200':
+          description: Status page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Status Pages]
+      operationId: updateStatusPage
+      summary: Update a status page
+      x-permission: statuspage:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StatusPageID'
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusPageUpdate'
+      responses:
+        '200':
+          description: Status page updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Status Pages]
+      operationId: deleteStatusPage
+      summary: Delete a status page
+      x-permission: statuspage:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StatusPageID'
+        - $ref: '#/components/parameters/CSRFToken'
+      responses:
+        '204':
+          description: Status page deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/status-pages/{id}/components:
+    get:
+      tags: [Status Pages]
+      operationId: listStatusPageComponents
+      summary: List status page components
+      x-permission: statuspage:read
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StatusPageID'
+      responses:
+        '200':
+          description: Status page components.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusPageComponentList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Status Pages]
+      operationId: createStatusPageComponent
+      summary: Create a status page component
+      x-permission: statuspage:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StatusPageID'
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusPageComponentCreate'
+      responses:
+        '201':
+          description: Status page component created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusPageComponent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/status-pages/{id}/components/{componentId}:
+    patch:
+      tags: [Status Pages]
+      operationId: updateStatusPageComponent
+      summary: Update a status page component
+      x-permission: statuspage:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StatusPageID'
+        - $ref: '#/components/parameters/StatusPageComponentID'
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusPageComponentUpdate'
+      responses:
+        '200':
+          description: Status page component updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusPageComponent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Status Pages]
+      operationId: deleteStatusPageComponent
+      summary: Delete a status page component
+      x-permission: statuspage:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StatusPageID'
+        - $ref: '#/components/parameters/StatusPageComponentID'
+        - $ref: '#/components/parameters/CSRFToken'
+      responses:
+        '204':
+          description: Status page component deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/users:
+    get:
+      tags: [Users]
+      operationId: listUsers
+      summary: List users
+      x-permission: user:read
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: User page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUsers'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Users]
+      operationId: createUser
+      summary: Create a user
+      description: Email addresses are normalized to lowercase before storage.
+      x-permission: user:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: User created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/users/{id}:
+    get:
+      tags: [Users]
+      operationId: getUser
+      summary: Get a user
+      x-permission: user:read
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '200':
+          description: User.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Users]
+      operationId: updateUser
+      summary: Update a user
+      x-permission: user:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: User updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Users]
+      operationId: deleteUser
+      summary: Delete a user
+      description: Returns 409 when the user is the last active owner.
+      x-permission: user:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+        - $ref: '#/components/parameters/CSRFToken'
+      responses:
+        '204':
+          description: User deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/roles:
+    get:
+      tags: [Roles]
+      operationId: listRoles
+      summary: List roles
+      x-permission: role:read
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Roles.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/api-tokens:
+    get:
+      tags: [API Tokens]
+      operationId: listAPITokens
+      summary: List the current user's API tokens
+      description: Returns only tokens owned by the authenticated user. Token hashes are never returned.
+      x-permission: authenticated
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      responses:
+        '200':
+          description: API tokens.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APITokenList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [API Tokens]
+      operationId: createAPIToken
+      summary: Create an API token
+      description: |
+        Creates a personal API token. The plaintext `token` is returned exactly once
+        in this response and cannot be retrieved later.
+      x-permission: authenticated
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/APITokenCreate'
+      responses:
+        '201':
+          description: API token created. The plaintext token is returned once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APITokenCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/api-tokens/{id}:
+    delete:
+      tags: [API Tokens]
+      operationId: revokeAPIToken
+      summary: Revoke an API token
+      description: Revokes one of the current user's API tokens.
+      x-permission: authenticated
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/APITokenID'
+        - $ref: '#/components/parameters/CSRFToken'
+      responses:
+        '204':
+          description: API token revoked.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/audit-logs:
+    get:
+      tags: [Audit]
+      operationId: listAuditLogs
+      summary: List audit log entries
+      description: Returns audit entries ordered newest first with cursor pagination.
+      x-permission: audit:read
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Audit log page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditLogs'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/settings:
+    get:
+      tags: [Settings]
+      operationId: getSettings
+      summary: Get workspace settings
+      x-permission: settings:read
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Workspace settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Settings]
+      operationId: updateSettings
+      summary: Update workspace settings
+      x-permission: settings:write
+      x-csrf-required: true
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingsUpdate'
+      responses:
+        '200':
+          description: Workspace settings updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceSettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/events:
+    get:
+      tags: [Events]
+      operationId: subscribeEvents
+      summary: Subscribe to live events
+      description: |
+        Server-sent events stream for the authenticated dashboard. Heartbeat every
+        20 seconds. Event names: `monitor.status`, `check.result`, `incident.updated`,
+        `maintenance.updated`.
+
+        This endpoint is optional in the MVP. When no event bus is configured the
+        server responds `501 Not Implemented` with an RFC 7807 problem document.
+      x-permission: authenticated
+      x-implementation-status: optional
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Event stream.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              example: |
+                event: monitor.status
+                data: {"monitor_id":"0f1f7d7e-4b7a-4c1e-9a3e-2f6f2f6a1b11","status":"down","at":"2026-01-01T00:00:00Z"}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+
+  /status/{slug}:
+    get:
+      tags: [Public]
+      operationId: getPublicStatusPageHTML
+      summary: Render a public status page
+      description: Server-rendered HTML status page. Public endpoint.
+      security: []
+      x-permission: public
+      parameters:
+        - $ref: '#/components/parameters/StatusPageSlug'
+      responses:
+        '200':
+          description: Rendered status page.
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /status/{slug}.json:
+    get:
+      tags: [Public]
+      operationId: getPublicStatusPageJSON
+      summary: Get a public status page as JSON
+      description: JSON representation of a public status page. Public endpoint.
+      security: []
+      x-permission: public
+      parameters:
+        - $ref: '#/components/parameters/StatusPageSlug'
+      responses:
+        '200':
+          description: Public status page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicStatusPage'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/public/status-pages/{slug}:
+    get:
+      tags: [Public]
+      operationId: getPublicStatusPage
+      summary: Get a public status page
+      description: JSON representation of a public status page. Public endpoint.
+      security: []
+      x-permission: public
+      parameters:
+        - $ref: '#/components/parameters/StatusPageSlug'
+      responses:
+        '200':
+          description: Public status page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicStatusPage'
+              example:
+                slug: status
+                name: Acme Status
+                is_public: true
+                config:
+                  title: Acme Status
+                  description: Live status of Acme services.
+                  logo_url: https://example.com/logo.svg
+                  primary_color: '#2563eb'
+                  show_uptime: true
+                  uptime_days: 90
+                status: up
+                updated_at: '2026-01-01T00:00:00Z'
+                components:
+                  - id: 0f1f7d7e-4b7a-4c1e-9a3e-2f6f2f6a1b11
+                    name: Website
+                    description: Public marketing site.
+                    status: up
+                    monitor_id: 0f1f7d7e-4b7a-4c1e-9a3e-2f6f2f6a1b11
+                    monitor_group_id: null
+                    uptime_pct: 99.98
+                    uptime_days: 90
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /healthz:
+    get:
+      tags: [System]
+      operationId: getHealth
+      summary: Liveness probe
+      security: []
+      x-permission: public
+      responses:
+        '200':
+          description: Process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /readyz:
+    get:
+      tags: [System]
+      operationId: getReadiness
+      summary: Readiness probe
+      description: Returns 200 when dependencies (database) are reachable, 503 otherwise.
+      security: []
+      x-permission: public
+      responses:
+        '200':
+          description: Ready.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: Dependency unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: unavailable
+  /metrics:
+    get:
+      tags: [System]
+      operationId: getMetrics
+      summary: Prometheus metrics
+      description: Exposed only when metrics are enabled.
+      security: []
+      x-permission: public
+      responses:
+        '200':
+          description: Prometheus exposition format.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: statman_session
+      description: Opaque httpOnly session cookie. Mutations must also send `X-CSRF-Token`.
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Personal API token (`stm_<prefix>_<secret>`).
+  parameters:
+    CSRFToken:
+      name: X-CSRF-Token
+      in: header
+      required: false
+      description: Required when the request is authenticated with the session cookie.
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Maximum number of items to return.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque cursor returned by the previous page.
+      schema:
+        type: string
+    GroupIDFilter:
+      name: group_id
+      in: query
+      required: false
+      description: Filter monitors by group.
+      schema:
+        type: string
+        format: uuid
+    EnabledFilter:
+      name: enabled
+      in: query
+      required: false
+      description: Filter monitors by enabled flag.
+      schema:
+        type: boolean
+    MonitorTypeFilter:
+      name: type
+      in: query
+      required: false
+      description: Filter monitors by type.
+      schema:
+        $ref: '#/components/schemas/MonitorType'
+    SearchQuery:
+      name: q
+      in: query
+      required: false
+      description: Case-insensitive search over name and description.
+      schema:
+        type: string
+        maxLength: 200
+    From:
+      name: from
+      in: query
+      required: false
+      description: Inclusive lower bound. Defaults to 24 hours before `to`.
+      schema:
+        type: string
+        format: date-time
+    To:
+      name: to
+      in: query
+      required: false
+      description: Inclusive upper bound. Defaults to now.
+      schema:
+        type: string
+        format: date-time
+    MonitorID:
+      name: id
+      in: path
+      required: true
+      description: Monitor identifier.
+      schema:
+        type: string
+        format: uuid
+    MonitorGroupID:
+      name: id
+      in: path
+      required: true
+      description: Monitor group identifier.
+      schema:
+        type: string
+        format: uuid
+    StatusPageID:
+      name: id
+      in: path
+      required: true
+      description: Status page identifier.
+      schema:
+        type: string
+        format: uuid
+    StatusPageComponentID:
+      name: componentId
+      in: path
+      required: true
+      description: Status page component identifier.
+      schema:
+        type: string
+        format: uuid
+    UserID:
+      name: id
+      in: path
+      required: true
+      description: User identifier.
+      schema:
+        type: string
+        format: uuid
+    APITokenID:
+      name: id
+      in: path
+      required: true
+      description: API token identifier.
+      schema:
+        type: string
+        format: uuid
+    StatusPageSlug:
+      name: slug
+      in: path
+      required: true
+      description: Public status page slug.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 63
+        pattern: '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$'
+  headers:
+    RetryAfter:
+      description: Seconds to wait before retrying.
+      schema:
+        type: integer
+        minimum: 0
+    XRateLimitLimit:
+      description: Requests allowed in the current window.
+      schema:
+        type: integer
+    XRateLimitRemaining:
+      description: Requests remaining in the current window.
+      schema:
+        type: integer
+    XRateLimitReset:
+      description: Seconds until the current window resets.
+      schema:
+        type: integer
+  responses:
+    BadRequest:
+      description: Malformed request.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://statman.dev/errors/validation
+            title: Validation failed
+            status: 400
+            detail: Request body is not valid JSON.
+            instance: /api/v1/monitors
+    Unauthorized:
+      description: Missing or invalid credentials.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://statman.dev/errors/unauthorized
+            title: Unauthorized
+            status: 401
+            detail: Authentication required.
+            instance: /api/v1/monitors
+    Forbidden:
+      description: Authenticated but missing the required permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://statman.dev/errors/forbidden
+            title: Forbidden
+            status: 403
+            detail: Missing permission monitor:write.
+            instance: /api/v1/monitors
+    NotFound:
+      description: Resource not found.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://statman.dev/errors/not-found
+            title: Not found
+            status: 404
+            detail: Monitor not found.
+            instance: /api/v1/monitors/0f1f7d7e-4b7a-4c1e-9a3e-2f6f2f6a1b11
+    Conflict:
+      description: Request conflicts with the current state.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://statman.dev/errors/conflict
+            title: Conflict
+            status: 409
+            detail: A monitor with this name already exists.
+            instance: /api/v1/monitors
+    ValidationFailed:
+      description: Validation failed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://statman.dev/errors/validation
+            title: Validation failed
+            status: 422
+            detail: interval_seconds must be >= 10
+            instance: /api/v1/monitors
+            errors:
+              - field: interval_seconds
+                detail: must be >= 10
+    RateLimited:
+      description: Too many requests.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+        X-RateLimit-Limit:
+          $ref: '#/components/headers/XRateLimitLimit'
+        X-RateLimit-Remaining:
+          $ref: '#/components/headers/XRateLimitRemaining'
+        X-RateLimit-Reset:
+          $ref: '#/components/headers/XRateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://statman.dev/errors/rate-limited
+            title: Too many requests
+            status: 429
+            detail: Try again later.
+            instance: /api/v1/auth/login
+    InternalError:
+      description: Internal server error. Details are not exposed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://statman.dev/errors/internal
+            title: Internal server error
+            status: 500
+            detail: An unexpected error occurred.
+            instance: /api/v1/monitors
+    NotImplemented:
+      description: Feature not available in this deployment.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://statman.dev/errors/not-implemented
+            title: Not implemented
+            status: 501
+            detail: Live events are not enabled in this deployment.
+            instance: /api/v1/events
+  schemas:
+    Problem:
+      type: object
+      description: RFC 7807 problem document.
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemFieldError'
+    ProblemFieldError:
+      type: object
+      required: [field, detail]
+      properties:
+        field:
+          type: string
+        detail:
+          type: string
+
+    MonitorType:
+      type: string
+      enum: [http, tcp, icmp]
+    MonitorStatus:
+      type: string
+      enum: [unknown, up, degraded, down]
+
+    HTTPMonitorConfig:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+          pattern: '^https?://'
+        method:
+          type: string
+          enum: [GET, HEAD, POST]
+          default: GET
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        body:
+          type: string
+        expected_status:
+          type: array
+          items:
+            type: integer
+            minimum: 100
+            maximum: 599
+          default: [200]
+        body_contains:
+          type: string
+        body_regex:
+          type: string
+        follow_redirects:
+          type: boolean
+          default: true
+        skip_tls_verify:
+          type: boolean
+          default: false
+    TCPMonitorConfig:
+      type: object
+      additionalProperties: false
+      required: [host, port]
+      properties:
+        host:
+          type: string
+          minLength: 1
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        send:
+          type: string
+        expect:
+          type: string
+    ICMPMonitorConfig:
+      type: object
+      additionalProperties: false
+      required: [host]
+      properties:
+        host:
+          type: string
+          minLength: 1
+        count:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 1
+        privileged:
+          type: boolean
+          default: false
+    MonitorConfig:
+      description: Type-specific configuration validated by the checker JSON Schema.
+      oneOf:
+        - $ref: '#/components/schemas/HTTPMonitorConfig'
+        - $ref: '#/components/schemas/TCPMonitorConfig'
+        - $ref: '#/components/schemas/ICMPMonitorConfig'
+
+    Monitor:
+      type: object
+      required:
+        - id
+        - group_id
+        - name
+        - description
+        - type
+        - config
+        - interval_seconds
+        - timeout_ms
+        - failure_threshold
+        - recovery_threshold
+        - degraded_latency_ms
+        - enabled
+        - tags
+        - next_run_at
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        group_id:
+          type: [string, "null"]
+          format: uuid
+          x-go-type: '*openapi_types.UUID'
+          x-go-type-skip-optional-pointer: true
+          x-go-type-import:
+            path: github.com/oapi-codegen/runtime/types
+            name: openapi_types
+        name:
+          type: string
+        description:
+          type: string
+        type:
+          $ref: '#/components/schemas/MonitorType'
+        config:
+          $ref: '#/components/schemas/MonitorConfig'
+        interval_seconds:
+          type: integer
+          minimum: 10
+        timeout_ms:
+          type: integer
+          minimum: 1
+        failure_threshold:
+          type: integer
+          minimum: 1
+        recovery_threshold:
+          type: integer
+          minimum: 1
+        degraded_latency_ms:
+          type: [integer, "null"]
+          x-go-type: '*int'
+          x-go-type-skip-optional-pointer: true
+          minimum: 0
+        enabled:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+        next_run_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        state:
+          $ref: '#/components/schemas/MonitorState'
+    MonitorCreate:
+      type: object
+      required: [name, type, config]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+          default: ''
+        type:
+          $ref: '#/components/schemas/MonitorType'
+        config:
+          $ref: '#/components/schemas/MonitorConfig'
+        group_id:
+          type: [string, "null"]
+          format: uuid
+          x-go-type: '*openapi_types.UUID'
+          x-go-type-skip-optional-pointer: true
+          x-go-type-import:
+            path: github.com/oapi-codegen/runtime/types
+            name: openapi_types
+        interval_seconds:
+          type: integer
+          minimum: 10
+          default: 60
+        timeout_ms:
+          type: integer
+          minimum: 1
+          default: 10000
+        failure_threshold:
+          type: integer
+          minimum: 1
+          default: 3
+        recovery_threshold:
+          type: integer
+          minimum: 1
+          default: 1
+        degraded_latency_ms:
+          type: [integer, "null"]
+          x-go-type: '*int'
+          x-go-type-skip-optional-pointer: true
+          minimum: 0
+        enabled:
+          type: boolean
+          default: true
+        tags:
+          type: array
+          items:
+            type: string
+          default: []
+    MonitorUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        type:
+          $ref: '#/components/schemas/MonitorType'
+        config:
+          $ref: '#/components/schemas/MonitorConfig'
+        group_id:
+          type: [string, "null"]
+          format: uuid
+          x-go-type: '*openapi_types.UUID'
+          x-go-type-skip-optional-pointer: true
+          x-go-type-import:
+            path: github.com/oapi-codegen/runtime/types
+            name: openapi_types
+        interval_seconds:
+          type: integer
+          minimum: 10
+        timeout_ms:
+          type: integer
+          minimum: 1
+        failure_threshold:
+          type: integer
+          minimum: 1
+        recovery_threshold:
+          type: integer
+          minimum: 1
+        degraded_latency_ms:
+          type: [integer, "null"]
+          x-go-type: '*int'
+          x-go-type-skip-optional-pointer: true
+          minimum: 0
+        enabled:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+    MonitorState:
+      type: object
+      required:
+        - monitor_id
+        - status
+        - consecutive_failures
+        - consecutive_successes
+        - last_checked_at
+        - last_status_change_at
+        - last_latency_ms
+        - updated_at
+      properties:
+        monitor_id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/MonitorStatus'
+        consecutive_failures:
+          type: integer
+          minimum: 0
+        consecutive_successes:
+          type: integer
+          minimum: 0
+        last_checked_at:
+          type: [string, "null"]
+          format: date-time
+          x-go-type: '*time.Time'
+          x-go-type-skip-optional-pointer: true
+        last_status_change_at:
+          type: [string, "null"]
+          format: date-time
+          x-go-type: '*time.Time'
+          x-go-type-skip-optional-pointer: true
+        last_latency_ms:
+          type: [integer, "null"]
+          x-go-type: '*int'
+          x-go-type-skip-optional-pointer: true
+          minimum: 0
+        updated_at:
+          type: string
+          format: date-time
+    PaginatedMonitors:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Monitor'
+        next_cursor:
+          type: [string, "null"]
+          x-go-type: '*string'
+          x-go-type-skip-optional-pointer: true
+
+    CheckResult:
+      type: object
+      required:
+        - id
+        - monitor_id
+        - location_id
+        - status
+        - latency_ms
+        - error
+        - metadata
+        - checked_at
+      properties:
+        id:
+          type: integer
+          format: int64
+        monitor_id:
+          type: string
+          format: uuid
+        location_id:
+          type: string
+        status:
+          $ref: '#/components/schemas/MonitorStatus'
+        latency_ms:
+          type: integer
+          minimum: 0
+        error:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        checked_at:
+          type: string
+          format: date-time
+    PaginatedCheckResults:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckResult'
+        next_cursor:
+          type: [string, "null"]
+          x-go-type: '*string'
+          x-go-type-skip-optional-pointer: true
+    UptimeDay:
+      type: object
+      required: [day, up_checks, total_checks, uptime_pct, avg_latency_ms]
+      properties:
+        day:
+          type: string
+          format: date-time
+        up_checks:
+          type: integer
+          minimum: 0
+        total_checks:
+          type: integer
+          minimum: 0
+        uptime_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+        avg_latency_ms:
+          type: number
+          minimum: 0
+    UptimeDayList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/UptimeDay'
+
+    Descriptor:
+      type: object
+      required: [type, display_name, description, schema]
+      properties:
+        type:
+          type: string
+        display_name:
+          type: string
+        description:
+          type: string
+        schema:
+          type: object
+          additionalProperties: true
+          description: JSON Schema for the monitor configuration form.
+    DescriptorList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Descriptor'
+
+    MonitorGroup:
+      type: object
+      required: [id, name, description, sort_order, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        sort_order:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    MonitorGroupCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+          default: ''
+        sort_order:
+          type: integer
+          default: 0
+    MonitorGroupUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        sort_order:
+          type: integer
+    MonitorGroupList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MonitorGroup'
+
+    User:
+      type: object
+      required:
+        - id
+        - email
+        - name
+        - role_id
+        - is_active
+        - created_at
+        - updated_at
+        - last_login_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        role_id:
+          type: string
+          format: uuid
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        last_login_at:
+          type: [string, "null"]
+          format: date-time
+          x-go-type: '*time.Time'
+          x-go-type-skip-optional-pointer: true
+    UserCreate:
+      type: object
+      required: [email, password, name, role_id]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        role_id:
+          type: string
+          format: uuid
+        is_active:
+          type: boolean
+          default: true
+    UserUpdate:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        role_id:
+          type: string
+          format: uuid
+        is_active:
+          type: boolean
+    PaginatedUsers:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        next_cursor:
+          type: [string, "null"]
+          x-go-type: '*string'
+          x-go-type-skip-optional-pointer: true
+
+    Role:
+      type: object
+      required: [id, name, permissions, is_system]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+        is_system:
+          type: boolean
+    RoleList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+
+    APIToken:
+      type: object
+      required:
+        - id
+        - user_id
+        - name
+        - prefix
+        - scopes
+        - expires_at
+        - last_used_at
+        - revoked_at
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        prefix:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+        expires_at:
+          type: [string, "null"]
+          format: date-time
+          x-go-type: '*time.Time'
+          x-go-type-skip-optional-pointer: true
+        last_used_at:
+          type: [string, "null"]
+          format: date-time
+          x-go-type: '*time.Time'
+          x-go-type-skip-optional-pointer: true
+        revoked_at:
+          type: [string, "null"]
+          format: date-time
+          x-go-type: '*time.Time'
+          x-go-type-skip-optional-pointer: true
+        created_at:
+          type: string
+          format: date-time
+    APITokenCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        scopes:
+          type: array
+          items:
+            type: string
+          default: []
+        expires_at:
+          type: [string, "null"]
+          format: date-time
+          x-go-type: '*time.Time'
+          x-go-type-skip-optional-pointer: true
+    APITokenCreated:
+      type: object
+      required:
+        - token
+        - id
+        - user_id
+        - name
+        - prefix
+        - scopes
+        - expires_at
+        - last_used_at
+        - revoked_at
+        - created_at
+      properties:
+        token:
+          type: string
+          description: Plaintext token. Returned only once at creation time.
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        prefix:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+        expires_at:
+          type: [string, "null"]
+          format: date-time
+          x-go-type: '*time.Time'
+          x-go-type-skip-optional-pointer: true
+        last_used_at:
+          type: [string, "null"]
+          format: date-time
+          x-go-type: '*time.Time'
+          x-go-type-skip-optional-pointer: true
+        revoked_at:
+          type: [string, "null"]
+          format: date-time
+          x-go-type: '*time.Time'
+          x-go-type-skip-optional-pointer: true
+        created_at:
+          type: string
+          format: date-time
+    APITokenList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/APIToken'
+
+    AuditLog:
+      type: object
+      required:
+        - id
+        - actor_user_id
+        - action
+        - resource_type
+        - resource_id
+        - metadata
+        - ip
+        - created_at
+      properties:
+        id:
+          type: integer
+          format: int64
+        actor_user_id:
+          type: [string, "null"]
+          format: uuid
+          x-go-type: '*openapi_types.UUID'
+          x-go-type-skip-optional-pointer: true
+          x-go-type-import:
+            path: github.com/oapi-codegen/runtime/types
+            name: openapi_types
+        action:
+          type: string
+        resource_type:
+          type: string
+        resource_id:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        ip:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    PaginatedAuditLogs:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLog'
+        next_cursor:
+          type: [string, "null"]
+          x-go-type: '*string'
+          x-go-type-skip-optional-pointer: true
+
+    StatusPageConfig:
+      type: object
+      required: [title, description, logo_url, primary_color, show_uptime, uptime_days]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        logo_url:
+          type: string
+        primary_color:
+          type: string
+          pattern: '^#[0-9a-fA-F]{6}$'
+        show_uptime:
+          type: boolean
+        uptime_days:
+          type: integer
+          minimum: 1
+          maximum: 365
+    StatusPageConfigInput:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        logo_url:
+          type: string
+        primary_color:
+          type: string
+          pattern: '^#[0-9a-fA-F]{6}$'
+        show_uptime:
+          type: boolean
+          default: true
+        uptime_days:
+          type: integer
+          minimum: 1
+          maximum: 365
+          default: 90
+    StatusPage:
+      type: object
+      required: [id, name, slug, is_public, config, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        is_public:
+          type: boolean
+        config:
+          $ref: '#/components/schemas/StatusPageConfig'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    StatusPageCreate:
+      type: object
+      required: [name, slug]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 63
+          pattern: '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$'
+        is_public:
+          type: boolean
+          default: false
+        config:
+          $ref: '#/components/schemas/StatusPageConfigInput'
+    StatusPageUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 63
+          pattern: '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$'
+        is_public:
+          type: boolean
+        config:
+          $ref: '#/components/schemas/StatusPageConfigInput'
+    StatusPageList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusPage'
+    StatusPageComponent:
+      type: object
+      required:
+        - id
+        - status_page_id
+        - name
+        - description
+        - monitor_id
+        - monitor_group_id
+        - sort_order
+        - show_uptime
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        status_page_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        monitor_id:
+          type: [string, "null"]
+          format: uuid
+          x-go-type: '*openapi_types.UUID'
+          x-go-type-skip-optional-pointer: true
+          x-go-type-import:
+            path: github.com/oapi-codegen/runtime/types
+            name: openapi_types
+        monitor_group_id:
+          type: [string, "null"]
+          format: uuid
+          x-go-type: '*openapi_types.UUID'
+          x-go-type-skip-optional-pointer: true
+          x-go-type-import:
+            path: github.com/oapi-codegen/runtime/types
+            name: openapi_types
+        sort_order:
+          type: integer
+        show_uptime:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    StatusPageComponentCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+          default: ''
+        monitor_id:
+          type: [string, "null"]
+          format: uuid
+          x-go-type: '*openapi_types.UUID'
+          x-go-type-skip-optional-pointer: true
+          x-go-type-import:
+            path: github.com/oapi-codegen/runtime/types
+            name: openapi_types
+        monitor_group_id:
+          type: [string, "null"]
+          format: uuid
+          x-go-type: '*openapi_types.UUID'
+          x-go-type-skip-optional-pointer: true
+          x-go-type-import:
+            path: github.com/oapi-codegen/runtime/types
+            name: openapi_types
+        sort_order:
+          type: integer
+          default: 0
+        show_uptime:
+          type: boolean
+          default: true
+    StatusPageComponentUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        monitor_id:
+          type: [string, "null"]
+          format: uuid
+          x-go-type: '*openapi_types.UUID'
+          x-go-type-skip-optional-pointer: true
+          x-go-type-import:
+            path: github.com/oapi-codegen/runtime/types
+            name: openapi_types
+        monitor_group_id:
+          type: [string, "null"]
+          format: uuid
+          x-go-type: '*openapi_types.UUID'
+          x-go-type-skip-optional-pointer: true
+          x-go-type-import:
+            path: github.com/oapi-codegen/runtime/types
+            name: openapi_types
+        sort_order:
+          type: integer
+        show_uptime:
+          type: boolean
+    StatusPageComponentList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusPageComponent'
+
+    WorkspaceSettings:
+      type: object
+      required: [name, timezone, public_url, branding, updated_at]
+      properties:
+        name:
+          type: string
+        timezone:
+          type: string
+        public_url:
+          type: string
+          format: uri
+        branding:
+          type: object
+          additionalProperties: true
+        updated_at:
+          type: string
+          format: date-time
+    SettingsUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        timezone:
+          type: string
+        public_url:
+          type: string
+          format: uri
+        branding:
+          type: object
+          additionalProperties: true
+
+    PublicStatusPage:
+      type: object
+      required: [slug, name, is_public, config, status, updated_at, components]
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        is_public:
+          type: boolean
+        config:
+          $ref: '#/components/schemas/StatusPageConfig'
+        status:
+          $ref: '#/components/schemas/MonitorStatus'
+        updated_at:
+          type: string
+          format: date-time
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicStatusComponent'
+    PublicStatusComponent:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - status
+        - monitor_id
+        - monitor_group_id
+        - uptime_pct
+        - uptime_days
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/MonitorStatus'
+        monitor_id:
+          type: [string, "null"]
+          format: uuid
+          x-go-type: '*openapi_types.UUID'
+          x-go-type-skip-optional-pointer: true
+          x-go-type-import:
+            path: github.com/oapi-codegen/runtime/types
+            name: openapi_types
+        monitor_group_id:
+          type: [string, "null"]
+          format: uuid
+          x-go-type: '*openapi_types.UUID'
+          x-go-type-skip-optional-pointer: true
+          x-go-type-import:
+            path: github.com/oapi-codegen/runtime/types
+            name: openapi_types
+        uptime_pct:
+          type: [number, "null"]
+          x-go-type: '*float64'
+          x-go-type-skip-optional-pointer: true
+          minimum: 0
+          maximum: 100
+        uptime_days:
+          type: [integer, "null"]
+          x-go-type: '*int'
+          x-go-type-skip-optional-pointer: true
+          minimum: 1
+          maximum: 365
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+    ChangePasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password:
+          type: string
+          minLength: 1
+        new_password:
+          type: string
+          minLength: 8
+          maxLength: 128
+    SessionInfo:
+      type: object
+      required: [user, csrf_token, expires_at]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        csrf_token:
+          type: string
+          description: Token to send in `X-CSRF-Token` for cookie-authenticated mutations.
+        expires_at:
+          type: string
+          format: date-time
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded, unavailable]
