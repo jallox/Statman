@@ -1,0 +1,114 @@
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  disable-all: true
+  enable:
+    - bodyclose
+    - depguard
+    - errcheck
+    - gosec
+    - gosimple
+    - govet
+    - ineffassign
+    - noctx
+    - revive
+    - sqlclosecheck
+    - staticcheck
+    - unused
+
+linters-settings:
+  revive:
+    confidence: 0.8
+    rules:
+      - name: blank-imports
+      - name: context-as-argument
+      - name: context-keys-type
+      - name: dot-imports
+      - name: error-return
+      - name: error-strings
+      - name: error-naming
+      - name: increment-decrement
+      - name: indent-error-flow
+      - name: range
+      - name: receiver-naming
+      - name: redefines-builtin-id
+      - name: superfluous-else
+      - name: time-naming
+      - name: unexported-return
+      - name: unreachable-code
+      - name: var-declaration
+      - name: var-naming
+  depguard:
+    rules:
+      domain:
+        list-mode: lax
+        files:
+          - "**/internal/domain/*.go"
+          - "**/internal/domain/**/*.go"
+        deny:
+          - pkg: "statman/apps/server/internal"
+            desc: "internal/domain must not import application or infrastructure packages"
+          - pkg: "github.com/go-chi/chi"
+            desc: "internal/domain must stay framework-agnostic"
+          - pkg: "github.com/jackc/pgx"
+            desc: "internal/domain must not depend on PostgreSQL"
+          - pkg: "github.com/riverqueue"
+            desc: "internal/domain must not depend on the job queue"
+          - pkg: "github.com/pressly/goose"
+            desc: "internal/domain must not depend on migrations"
+          - pkg: "github.com/prometheus/client_golang"
+            desc: "internal/domain must not depend on metrics"
+          - pkg: "github.com/oapi-codegen"
+            desc: "internal/domain must not depend on the HTTP contract"
+          - pkg: "github.com/santhosh-tekuri/jsonschema"
+            desc: "internal/domain must not depend on checker plumbing"
+          - pkg: "github.com/spf13/cobra"
+            desc: "internal/domain must not depend on the CLI"
+          - pkg: "github.com/testcontainers"
+            desc: "internal/domain must not depend on test infrastructure"
+          - pkg: "golang.org/x/crypto"
+            desc: "internal/domain must not depend on crypto adapters"
+          - pkg: "golang.org/x/net"
+            desc: "internal/domain must not depend on network adapters"
+      checkers:
+        list-mode: lax
+        files:
+          - "**/pkg/checkers/*.go"
+          - "**/pkg/checkers/**/*.go"
+        deny:
+          - pkg: "statman/apps/server/internal"
+            desc: "pkg/checkers must stay self-contained"
+      api:
+        list-mode: lax
+        files:
+          - "**/internal/api/*.go"
+          - "**/internal/api/**/*.go"
+          - "!$test"
+        deny:
+          - pkg: "statman/apps/server/internal/store"
+            desc: "internal/api must depend on domain ports, not the store"
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  exclude-rules:
+    - path: _test\.go
+      linters:
+        - errcheck
+        - gosec
+        - noctx
+    - path: "internal/api/oapi/.*\\.go"
+      linters:
+        - errcheck
+        - gosec
+        - revive
+        - staticcheck
+    - path: "internal/store/.*\\.go"
+      linters:
+        - revive
+    - path: "platform/tools/tools\\.go"
+      linters:
+        - revive
+        - unused

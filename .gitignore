@@ -1,0 +1,22 @@
+bin/
+node_modules/
+coverage/
+coverage.out
+*.local
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+.vite/
+.pnpm-store/
+playwright-report/
+test-results/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Frontend build artifacts
+apps/web/dist/
+apps/server/web/dist/*
+!apps/server/web/dist/.gitkeep

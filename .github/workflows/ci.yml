@@ -1,0 +1,218 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PNPM_VERSION: "12.5.1"
+  NODE_VERSION: "22"
+  STATMAN_ENV: development
+  STATMAN_DATABASE_URL: postgres://statman:statman@localhost:5432/statman_test?sslmode=disable
+  STATMAN_SESSION_SECRET: ci-only-session-secret-at-least-32-bytes
+  STATMAN_AUTO_MIGRATE: "false"
+  STATMAN_SEED_ADMIN_EMAIL: ""
+  STATMAN_SEED_ADMIN_PASSWORD: ""
+  TESTCONTAINERS: disabled
+  TESTCONTAINERS_RYUK_DISABLED: "true"
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check gofmt
+        run: test -z "$(gofmt -l .)"
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v6
+        with:
+          version: v1.64.8
+          args: --timeout=5m
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Resolve pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('apps/web/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-
+
+      - name: Lint web
+        run: |
+          if [ -f apps/web/package.json ]; then
+            pnpm --dir apps/web install --frozen-lockfile
+            pnpm --dir apps/web lint
+          else
+            echo "apps/web/package.json not found; skipping web lint"
+          fi
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: statman
+          POSTGRES_PASSWORD: statman
+          POSTGRES_DB: statman_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U statman -d statman_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Go unit tests
+        run: go test ./...
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Resolve pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('apps/web/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-
+
+      - name: Web tests
+        run: |
+          if [ -f apps/web/package.json ]; then
+            pnpm --dir apps/web install --frozen-lockfile
+            pnpm --dir apps/web test
+          else
+            echo "apps/web/package.json not found; skipping web tests"
+          fi
+
+  integration:
+    name: Integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: statman
+          POSTGRES_PASSWORD: statman
+          POSTGRES_DB: statman_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U statman -d statman_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Integration tests
+        run: |
+          if [ -d tests/integration ]; then
+            go test -tags=integration ./tests/integration/...
+          else
+            echo "tests/integration not found; skipping integration tests"
+          fi
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build Go
+        run: go build ./...
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Resolve pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('apps/web/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-
+
+      - name: Build web
+        run: |
+          if [ -f apps/web/package.json ]; then
+            pnpm --dir apps/web install --frozen-lockfile
+            pnpm --dir apps/web build
+          else
+            echo "apps/web/package.json not found; skipping web build"
+          fi
+
+      - name: Set up Docker Buildx
+        if: ${{ hashFiles('apps/web/package.json') != '' }}
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build container image
+        if: ${{ hashFiles('apps/web/package.json') != '' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: statman:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

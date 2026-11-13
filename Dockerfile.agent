@@ -1,0 +1,7 @@
+# syntax=docker/dockerfile:1.7
+
+FROM gcr.io/distroless/static-debian12:nonroot
+
+# Placeholder for the probe agent image delivered in phase 3.
+USER nonroot:nonroot
+ENTRYPOINT ["/statman-agent"]

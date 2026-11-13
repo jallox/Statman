@@ -1,0 +1,17 @@
+.git
+.github
+.gitignore
+dev
+docs
+deploy
+tests
+coverage
+node_modules
+**/node_modules
+dist
+**/dist
+bin
+**/bin
+.env
+.env.*
+**/*.md

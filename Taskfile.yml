@@ -1,0 +1,102 @@
+version: "3"
+
+vars:
+  BINARY: bin/statman
+  SERVER_PKG: ./apps/server/cmd/statman
+  WEB_DIR: apps/web
+  COMPOSE_FILE: deploy/docker-compose.yml
+  COMPOSE_ENV_FILE: .env
+
+tasks:
+  default:
+    desc: List available tasks
+    cmds:
+      - task --list
+
+  build:
+    desc: Build the server and the web dashboard
+    cmds:
+      - go build ./...
+      - pnpm --dir {{.WEB_DIR}} build
+
+  build:server:
+    desc: Build the statman binary
+    cmds:
+      - go build -o {{.BINARY}} {{.SERVER_PKG}}
+
+  web:
+    desc: Build the web dashboard
+    cmds:
+      - pnpm --dir {{.WEB_DIR}} build
+
+  dev:
+    desc: Start PostgreSQL and run the server locally
+    dotenv: [".env"]
+    cmds:
+      - docker compose --env-file {{.COMPOSE_ENV_FILE}} -f {{.COMPOSE_FILE}} up -d postgres
+      - go run {{.SERVER_PKG}} serve
+
+  test:
+    desc: Run unit tests
+    cmds:
+      - go test ./...
+      - pnpm --dir {{.WEB_DIR}} test
+
+  test:integration:
+    desc: Run integration tests
+    cmds:
+      - go test -tags=integration ./tests/integration/...
+
+  lint:
+    desc: Run Go and web linters
+    cmds:
+      - golangci-lint run ./...
+      - pnpm --dir {{.WEB_DIR}} lint
+
+  fmt:
+    desc: Format Go and web sources
+    cmds:
+      - gofmt -w .
+      - pnpm --dir {{.WEB_DIR}} format
+
+  generate:
+    desc: Regenerate sqlc, OpenAPI server, and frontend API types
+    cmds:
+      - sqlc generate
+      - go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen --config api/oapi-codegen.yaml api/openapi.yaml
+      - pnpm --dir {{.WEB_DIR}} exec openapi-typescript ../../api/openapi.yaml -o src/api/schema.d.ts
+
+  migrate:up:
+    desc: Apply pending database migrations
+    dotenv: [".env"]
+    cmds:
+      - go run {{.SERVER_PKG}} migrate up
+
+  migrate:down:
+    desc: Roll back the latest database migration
+    dotenv: [".env"]
+    cmds:
+      - go run {{.SERVER_PKG}} migrate down
+
+  compose:up:
+    desc: Build and start the Docker Compose stack
+    cmds:
+      - docker compose --env-file {{.COMPOSE_ENV_FILE}} -f {{.COMPOSE_FILE}} up --build
+
+  compose:down:
+    desc: Stop the Docker Compose stack
+    cmds:
+      - docker compose --env-file {{.COMPOSE_ENV_FILE}} -f {{.COMPOSE_FILE}} down
+
+  seed:dev:
+    desc: Load the development seed data
+    dotenv: [".env"]
+    cmds:
+      - psql "$${STATMAN_DATABASE_URL}" -f deploy/seed.dev.sql
+
+  ci:
+    desc: Run lint, tests, and builds in order
+    cmds:
+      - task: lint
+      - task: test
+      - task: build
