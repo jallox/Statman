@@ -3,10 +3,14 @@ package scheduler
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
 	"statman/apps/server/internal/domain"
 	"statman/apps/server/internal/platform/metrics"
@@ -23,6 +27,14 @@ type Deps struct {
 	Clock     domain.Clock
 	Publisher domain.StatusChangePublisher
 	Metrics   *metrics.Metrics
+
+	Pool              *pgxpool.Pool
+	TickInterval      time.Duration
+	Jitter            JitterFunc
+	Logger            *slog.Logger
+	MaxWorkers        int
+	ExtraWorkers      []WorkerRegistrar
+	ExtraPeriodicJobs []*river.PeriodicJob
 }
 
 // Runner runs one monitor using the same pipeline intended for scheduled and manual checks.
@@ -44,6 +56,13 @@ func (r *Runner) RunOnce(ctx context.Context, monitorID uuid.UUID) (domain.Check
 	monitor, err := r.monitors.Get(ctx, monitorID)
 	if err != nil {
 		return domain.CheckResult{}, fmt.Errorf("get monitor %s: %w", monitorID, err)
+	}
+	return r.runMonitor(ctx, monitor)
+}
+
+func (r *Runner) runMonitor(ctx context.Context, monitor *domain.Monitor) (domain.CheckResult, error) {
+	if monitor == nil {
+		return domain.CheckResult{}, errors.New("monitor is nil")
 	}
 	if !monitor.Enabled {
 		return domain.CheckResult{}, nil
