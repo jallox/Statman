@@ -13,7 +13,7 @@
 | `devops` | 0 | `done` | Taskfile, Dockerfile(s), compose, CI, golangci, env example, LICENSE AGPL-3.0, README raíz, seed | 5 hallazgos de lint en código de otros scopes; Docker no ejecutado |
 | `auth` | 1 | `partial` | Password, session, token, RBAC and bootstrap services | HTTP handler, middleware and API wiring still pending |
 | `checkers` | 1 | `done` | HTTP, TCP and ICMP checker registry with schemas, SSRF guard and tests | Ready for scheduler, API monitor descriptors and dynamic forms |
-| `scheduler-status` | 1 | `pending` | — | — |
+| `scheduler-status` | 1 | `partial` | State engine, uptime helper and manual check runner | River scheduling and retention jobs still pending |
 | `frontend` | 1 | `pending` | — | — |
 | `statuspage` | 1 | `pending` | — | — |
 | `qa` | 1 | `pending` | — | — |
@@ -235,6 +235,26 @@ Añade una entrada al terminar tu tarea:
 - Riesgos / deuda:
   - The HTTP layer, login rate limiter and last-owner mutation guard need the API integration and
     therefore remain intentionally unimplemented instead of being duplicated outside the API scope.
+
+### 2026-11-18 scheduler-status — partial
+- Entregado:
+  - Pure, tested monitor state transitions in `internal/status`, including failure/recovery thresholds
+    and degraded latency handling.
+  - `DailyUptime` validates the requested window, rounds percentages and fills missing UTC days as
+    explicit no-data entries.
+  - `scheduler.Runner.RunOnce` provides the shared manual-check pipeline: checker validation and
+    timeout, normalized result persistence, state updates, metrics and best-effort status events.
+- Comandos ejecutados:
+  - `go test ./apps/server/internal/status/... ./apps/server/internal/scheduler/... -count=1` → OK.
+  - `go test ./...` → OK.
+  - `go vet ./...` → OK.
+- Handoff:
+  - `api`: use `Runner.RunOnce` for `POST /monitors/{id}/check` and `status.DailyUptime` for the
+    uptime endpoint.
+  - `backend-core`: wire `Runner` with stores, checker registry, clock and metrics.
+- Riesgos / deuda:
+  - River-backed scheduling, per-monitor advisory locking and retention sweeps remain pending;
+    `RunOnce` is deliberately schedule-neutral and does not update `next_run_at`.
 
 ## 6. Notas del orquestador
 
