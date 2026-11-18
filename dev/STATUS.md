@@ -12,7 +12,7 @@
 | `api` (OpenAPI) | 0 | `done` | `api/openapi.yaml` (30 paths / 46 ops), `oapi-codegen.yaml`, chi server generado | generador fijado a v2.6.0 por compatibilidad con runtime v1.2.0 |
 | `devops` | 0 | `done` | Taskfile, Dockerfile(s), compose, CI, golangci, env example, LICENSE AGPL-3.0, README raíz, seed | 5 hallazgos de lint en código de otros scopes; Docker no ejecutado |
 | `auth` | 1 | `pending` | — | — |
-| `checkers` | 1 | `pending` | — | — |
+| `checkers` | 1 | `done` | HTTP, TCP and ICMP checker registry with schemas, SSRF guard and tests | Ready for scheduler, API monitor descriptors and dynamic forms |
 | `scheduler-status` | 1 | `pending` | — | — |
 | `frontend` | 1 | `pending` | — | — |
 | `statuspage` | 1 | `pending` | — | — |
@@ -187,6 +187,34 @@ Añade una entrada al terminar tu tarea:
   - 5 hallazgos de lint en scopes ajenos: `config.go:54` G101, `store/mapping.go:27,46` y
     `store/results.go:73` G115, `platform/migrate/migrate.go:8` revive, `httpserver.go:75` SA1019.
   - Build de imagen no ejercitado (Docker no disponible y `apps/web` aún no existe).
+
+### 2026-11-18 checkers — done
+- Entregado:
+  - `pkg/checkers`: registry extensible with stable descriptors; HTTP, TCP and ICMP implementations;
+    JSON Schema validation; and a DNS-aware SSRF guard enabled by default for HTTP and TCP.
+  - HTTP supports expected statuses, request method/body/headers, body assertions, redirects,
+    TLS verification and bounded response reads. TCP supports connection, send and response checks.
+  - Tests cover schema compilation, invalid configuration, SSRF policy, HTTP/TCP success and failure
+    modes, TLS, redirects, timeouts, connection refusal and ICMP resolution failure.
+- Comandos ejecutados:
+  - `gofmt -w pkg/checkers` → OK.
+  - `go test ./pkg/checkers/... -count=1` → OK.
+  - `go test ./...` → OK.
+  - `go vet ./...` → OK.
+- Decisiones dentro del scope:
+  - The SSRF guard rejects an entire DNS result set when it contains an unsafe address, avoiding a
+    fallback to a private target. Development and trusted-network deployments can opt in with
+    `NewGuard(true)`; wiring will derive that from `STATMAN_SSRF_ALLOW_PRIVATE`.
+  - ICMP socket permission failures return execution errors, so the scheduler can persist `unknown`
+    rather than reporting a false outage.
+- Handoff:
+  - `scheduler-status`: create HTTP/TCP checkers with `NewGuard(cfg.SSRFAllowPrivate)` and use
+    `Registry.Get(monitor.Type)` to validate and execute configurations.
+  - `api`: expose `Registry.Descriptors()` through `GET /monitor-types`.
+  - `frontend`: schemas use the agreed renderable subset and can drive HTTP, TCP and ICMP forms.
+- Riesgos / deuda:
+  - ICMP requires network capability in some container and host environments; privileged mode needs
+    `CAP_NET_RAW` as documented in the checker schema.
 
 ## 6. Notas del orquestador
 
