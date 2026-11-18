@@ -16,8 +16,8 @@
 | `scheduler-status` | 1 | `done` | River scheduler/worker, manual runner, state engine, uptime, retention job + tests | River migrations must run at startup; audit-log retention pending contract |
 | `frontend` | 1 | `done` | Vite/React/TS dashboard, dynamic HTTP/TCP/ICMP forms, pages, tests | OpenAPI `SessionInfo` vs `/auth/me` mismatch; 5 lint warnings (react-refresh) |
 | `statuspage` | 1 | `done` | SSR handler, templates/CSS embebidos, JSON público, caché TTL, seguridad y golden tests | Incidencias/mantenimientos se renderizan vacíos (sin puerto de dominio) |
-| `qa` | 1 | `pending` | — | — |
-| `api` (handlers) | 2 | `pending` | — | — |
+| `qa` | 1 | `blocked` | — | `tests/integration` no puede importar `apps/server/internal`; autorizado harness público en `apps/server/qa` (relanzando) |
+| `api` (handlers) | 2 | `done` | Router chi, middleware, DTOs, handlers de todos los recursos, SSE 501, tests | Ruteo manual con tipos oapi; rate limit y auditoría de tokens pendientes |
 | `backend-core` (wiring) | 2 | `pending` | — | — |
 | `frontend` (datos reales) | 2 | `pending` | — | — |
 | `statuspage` (datos reales) | 2 | `pending` | — | — |
@@ -139,6 +139,29 @@ Añade una entrada al terminar tu tarea:
   - `frontend`: leer `csrf_token` de login/me y enviarlo como `X-CSRF-Token` en mutaciones.
 - Riesgos / deuda:
   - `app.buildScheduler`/`buildAPI` siguen siendo no-ops; el middleware aún no protege rutas.
+
+### 2026-11-18 api (handlers) — done
+- Entregado:
+  - `internal/api/router.go` (`NewRouter(Deps)`), `middleware.go`, `errors.go` (RFC 7807),
+    `dto.go`, `sse.go` y handlers de monitores, grupos, status pages, usuarios/roles, tokens,
+    auditoría, ajustes y monitor-types.
+  - Montaje de `auth.NewHandler`, `statuspage.Mount`, SPA desde `web.Dist()` y health/ready/metrics
+    inyectados por `Deps`.
+  - Tests con fakes: RBAC/CSRF, paginación, ciclo de monitores, checks manuales, resultados/uptime,
+    invariantes de usuarios, tokens, status pages, settings/auditoría, problem mapping y rutas OpenAPI.
+- `Deps`: repositorios, config, logger, clock, auth service, `ManualChecker`, registry de checkers,
+  `StatusPage`, `Events`, `WebFS`, `Health`, `Ready`, `Metrics`.
+- Comandos: `go build ./...`, `go test ./apps/server/internal/api/...`, `go vet ./...` → OK.
+- Desviaciones:
+  - Rutas chi manuales usando los tipos generados de `oapi` (evita duplicar rutas de auth).
+  - CSRF delegado a `auth.Middleware`.
+  - Argon2id duplicado en `api/password.go` (helpers de auth no exportados); mismos parámetros.
+  - `GET /events` devuelve 501 documentado salvo que se inyecte `Deps.Events`.
+  - Rate limit no implementado (solo mapeo 429).
+- Handoff:
+  - `backend-core`: montar `api.NewRouter` en la raíz y pasar `Health`/`Ready`/`Metrics`/`WebFS`;
+    no montar `auth.NewHandler` por segunda vez.
+  - `qa`: el contract test confirma todas las rutas OpenAPI registradas.
 
 ### 2026-11-18 statuspage — done
 - Entregado:
