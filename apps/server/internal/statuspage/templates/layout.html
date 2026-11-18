@@ -1,0 +1,32 @@
+{{define "layout"}}<!doctype html>
+<html lang="en" style="--brand-primary: {{.PrimaryColor}};">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<meta name="description" content="{{.Description}}">
+{{if .AutoRefreshSeconds}}<meta http-equiv="refresh" content="{{.AutoRefreshSeconds}}">{{end}}
+<style>{{.Styles}}</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+<div class="brand">
+{{if .LogoURL}}<img class="brand-logo" src="{{.LogoURL}}" alt="" width="40" height="40" loading="lazy">{{end}}
+<div class="brand-text">
+<h1 class="site-title">{{.Title}}</h1>
+{{if .Description}}<p class="site-description">{{.Description}}</p>{{end}}
+</div>
+</div>
+</header>
+<main id="main" class="site-main">
+{{template "content" .}}
+</main>
+<footer class="site-footer">
+<p>
+{{if .PoweredBy}}<span class="powered-by">{{.PoweredBy}}</span>{{end}}
+{{if .UpdatedLabel}}<span class="updated">Last updated <time datetime="{{.UpdatedAtISO}}">{{.UpdatedLabel}}</time></span>{{end}}
+</p>
+</footer>
+</body>
+</html>{{end}}

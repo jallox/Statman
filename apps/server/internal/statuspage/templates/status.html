@@ -1,0 +1,98 @@
+{{define "content"}}
+<section class="overall" aria-labelledby="overall-heading">
+<h2 id="overall-heading" class="section-title">Current status</h2>
+<p class="overall-status status-{{.StatusClass}}" role="status" aria-live="polite">
+<span class="status-dot" aria-hidden="true"></span>
+<span class="status-text">{{.StatusLabel}}</span>
+</p>
+</section>
+
+<section class="components" aria-labelledby="components-heading">
+<h2 id="components-heading" class="section-title">Components</h2>
+{{if .Components}}
+<div class="table-wrap">
+<table class="components-table">
+<caption class="sr-only">Component status and recent uptime</caption>
+<thead>
+<tr>
+<th scope="col">Component</th>
+<th scope="col">Status</th>
+<th scope="col">Uptime</th>
+</tr>
+</thead>
+<tbody>
+{{range .Components}}
+<tr>
+<th scope="row" class="component-name">
+<span class="component-title">{{.Name}}</span>
+{{if .Description}}<span class="component-description">{{.Description}}</span>{{end}}
+</th>
+<td class="component-status">
+<span class="badge status-{{.StatusClass}}">
+<span class="status-dot" aria-hidden="true"></span>
+<span class="status-text">{{.StatusLabel}}</span>
+</span>
+</td>
+<td class="component-uptime">
+{{if .ShowUptime}}
+<div class="uptime">
+<div class="uptime-bars" role="group" aria-label="Uptime for {{.Name}}">
+{{range .Bars}}<span class="uptime-bar {{.Class}}" role="img" aria-label="{{.Label}}" title="{{.Title}}"></span>{{end}}
+</div>
+<p class="uptime-summary">{{.UptimeLabel}}</p>
+</div>
+{{else}}
+<span class="muted">Not shown</span>
+{{end}}
+</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+</div>
+{{if .ShowUptimeLegend}}
+<p class="legend" aria-label="Uptime chart legend">
+<span class="legend-item"><span class="legend-swatch is-up" aria-hidden="true"></span>Up</span>
+<span class="legend-item"><span class="legend-swatch is-degraded" aria-hidden="true"></span>Partial</span>
+<span class="legend-item"><span class="legend-swatch is-down" aria-hidden="true"></span>Down</span>
+<span class="legend-item"><span class="legend-swatch is-no-data" aria-hidden="true"></span>No data</span>
+</p>
+{{end}}
+{{else}}
+<p class="empty">No components are configured for this status page.</p>
+{{end}}
+</section>
+
+<section class="incidents" aria-labelledby="incidents-heading">
+<h2 id="incidents-heading" class="section-title">Active incidents</h2>
+{{if .Incidents}}
+<ul class="event-list">
+{{range .Incidents}}
+<li class="event">
+<span class="event-title">{{.Title}}</span>
+<span class="event-meta">{{.Status}} &middot; {{.Severity}}</span>
+</li>
+{{end}}
+</ul>
+{{else}}
+<p class="empty">No active incidents.</p>
+{{end}}
+</section>
+
+<section class="maintenances" aria-labelledby="maintenances-heading">
+<h2 id="maintenances-heading" class="section-title">Scheduled maintenance</h2>
+{{if .Maintenances}}
+<ul class="event-list">
+{{range .Maintenances}}
+<li class="event">
+<span class="event-title">{{.Title}}</span>
+<span class="event-meta">{{.Status}}</span>
+{{if .Description}}<span class="event-description">{{.Description}}</span>{{end}}
+</li>
+{{end}}
+</ul>
+{{else}}
+<p class="empty">No scheduled maintenance.</p>
+{{end}}
+</section>
+{{end}}

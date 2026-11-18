@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" style="--brand-primary: #2563eb;">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acme Status</title>
+<meta name="description" content="Live status of Acme services.">
+<meta http-equiv="refresh" content="60">
+<style>[css]</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+<div class="brand">
+<img class="brand-logo" src="https://example.com/logo.svg" alt="" width="40" height="40" loading="lazy">
+<div class="brand-text">
+<h1 class="site-title">Acme Status</h1>
+<p class="site-description">Live status of Acme services.</p>
+</div>
+</div>
+</header>
+<main id="main" class="site-main">
+
+<section class="overall" aria-labelledby="overall-heading">
+<h2 id="overall-heading" class="section-title">Current status</h2>
+<p class="overall-status status-up" role="status" aria-live="polite">
+<span class="status-dot" aria-hidden="true"></span>
+<span class="status-text">Operational</span>
+</p>
+</section>
+
+<section class="components" aria-labelledby="components-heading">
+<h2 id="components-heading" class="section-title">Components</h2>
+
+<div class="table-wrap">
+<table class="components-table">
+<caption class="sr-only">Component status and recent uptime</caption>
+<thead>
+<tr>
+<th scope="col">Component</th>
+<th scope="col">Status</th>
+<th scope="col">Uptime</th>
+</tr>
+</thead>
+<tbody>
+
+<tr>
+<th scope="row" class="component-name">
+<span class="component-title">API</span>
+<span class="component-description">Public API</span>
+</th>
+<td class="component-status">
+<span class="badge status-up">
+<span class="status-dot" aria-hidden="true"></span>
+<span class="status-text">Operational</span>
+</span>
+</td>
+<td class="component-uptime">
+
+<div class="uptime">
+<div class="uptime-bars" role="group" aria-label="Uptime for API">
+<span class="uptime-bar is-up" role="img" aria-label="2026-01-01, 100.00% uptime, 1440 checks" title="2026-01-01: 100.00% uptime (1440 checks)"></span><span class="uptime-bar is-up" role="img" aria-label="2026-01-02, 100.00% uptime, 1440 checks" title="2026-01-02: 100.00% uptime (1440 checks)"></span><span class="uptime-bar is-up" role="img" aria-label="2026-01-03, 100.00% uptime, 720 checks" title="2026-01-03: 100.00% uptime (720 checks)"></span>
+</div>
+<p class="uptime-summary">100.00% uptime over the last 3 days</p>
+</div>
+
+</td>
+</tr>
+
+</tbody>
+</table>
+</div>
+
+<p class="legend" aria-label="Uptime chart legend">
+<span class="legend-item"><span class="legend-swatch is-up" aria-hidden="true"></span>Up</span>
+<span class="legend-item"><span class="legend-swatch is-degraded" aria-hidden="true"></span>Partial</span>
+<span class="legend-item"><span class="legend-swatch is-down" aria-hidden="true"></span>Down</span>
+<span class="legend-item"><span class="legend-swatch is-no-data" aria-hidden="true"></span>No data</span>
+</p>
+
+
+</section>
+
+<section class="incidents" aria-labelledby="incidents-heading">
+<h2 id="incidents-heading" class="section-title">Active incidents</h2>
+
+<p class="empty">No active incidents.</p>
+
+</section>
+
+<section class="maintenances" aria-labelledby="maintenances-heading">
+<h2 id="maintenances-heading" class="section-title">Scheduled maintenance</h2>
+
+<p class="empty">No scheduled maintenance.</p>
+
+</section>
+
+</main>
+<footer class="site-footer">
+<p>
+<span class="powered-by">Powered by Statman</span>
+<span class="updated">Last updated <time datetime="2026-01-03T12:00:00Z">2026-01-03 12:00 UTC</time></span>
+</p>
+</footer>
+</body>
+</html>
