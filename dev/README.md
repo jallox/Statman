@@ -47,7 +47,7 @@ Cada agente **solo escribe** en su scope. Todo lo demás es de solo lectura.
 | `frontend` | `apps/web/**` (fuente y configuración); el build escribe en `apps/server/web/dist/**` (artefacto generado) |
 | `statuspage` | `apps/server/internal/statuspage/**`, `apps/server/internal/statuspage/templates/**` |
 | `devops` | `Taskfile.yml`, `.github/**`, `deploy/**`, `Dockerfile*`, `.golangci.yml`, `.editorconfig`, `.gitignore`, `.dockerignore`, `.env.example`, `LICENSE`, `README.md` raíz |
-| `qa` | `tests/**` |
+| `qa` | `tests/**`, `apps/server/qa/**` |
 | `master` | Todo (solo en fase de revisión/corrección) |
 
 Reglas adicionales:

@@ -16,7 +16,7 @@
 | `scheduler-status` | 1 | `done` | River scheduler/worker, manual runner, state engine, uptime, retention job + tests | River migrations must run at startup; audit-log retention pending contract |
 | `frontend` | 1 | `done` | Vite/React/TS dashboard, dynamic HTTP/TCP/ICMP forms, pages, tests | OpenAPI `SessionInfo` vs `/auth/me` mismatch; 5 lint warnings (react-refresh) |
 | `statuspage` | 1 | `done` | SSR handler, templates/CSS embebidos, JSON público, caché TTL, seguridad y golden tests | Incidencias/mantenimientos se renderizan vacíos (sin puerto de dominio) |
-| `qa` | 1 | `blocked` | — | `tests/integration` no puede importar `apps/server/internal`; autorizado harness público en `apps/server/qa` (relanzando) |
+| `qa` | 1 | `in_progress` | — | Harness público autorizado en `apps/server/qa`; agente relanzado |
 | `api` (handlers) | 2 | `done` | Router chi, middleware, DTOs, handlers de todos los recursos, SSE 501, tests | Ruteo manual con tipos oapi; rate limit y auditoría de tokens pendientes |
 | `backend-core` (wiring) | 2 | `pending` | — | — |
 | `frontend` (datos reales) | 2 | `pending` | — | — |
