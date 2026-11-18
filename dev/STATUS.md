@@ -13,8 +13,8 @@
 | `devops` | 0 | `done` | Taskfile, Dockerfile(s), compose, CI, golangci, env example, LICENSE AGPL-3.0, README raíz, seed | 5 hallazgos de lint en código de otros scopes; Docker no ejecutado |
 | `auth` | 1 | `done` | Password, session, token, RBAC, bootstrap, HTTP handler, middleware, CSRF and tests | Router mounting of middleware on protected routes is Wave 2 |
 | `checkers` | 1 | `done` | HTTP, TCP and ICMP checker registry with schemas, SSRF guard and tests | Ready for scheduler, API monitor descriptors and dynamic forms |
-| `scheduler-status` | 1 | `partial` | State engine, uptime helper and manual check runner | River scheduling and retention jobs still pending |
-| `frontend` | 1 | `pending` | — | — |
+| `scheduler-status` | 1 | `done` | River scheduler/worker, manual runner, state engine, uptime, retention job + tests | River migrations must run at startup; audit-log retention pending contract |
+| `frontend` | 1 | `done` | Vite/React/TS dashboard, dynamic HTTP/TCP/ICMP forms, pages, tests | OpenAPI `SessionInfo` vs `/auth/me` mismatch; 5 lint warnings (react-refresh) |
 | `statuspage` | 1 | `pending` | — | — |
 | `qa` | 1 | `pending` | — | — |
 | `api` (handlers) | 2 | `pending` | — | — |
@@ -139,6 +139,43 @@ Añade una entrada al terminar tu tarea:
   - `frontend`: leer `csrf_token` de login/me y enviarlo como `X-CSRF-Token` en mutaciones.
 - Riesgos / deuda:
   - `app.buildScheduler`/`buildAPI` siguen siendo no-ops; el middleware aún no protege rutas.
+
+### 2026-11-18 scheduler-status — done
+- Entregado:
+  - `internal/scheduler/jobs.go` (`CheckMonitorArgs` único por monitor+`ScheduledAt`), `scheduler.go`
+    (River client + workers + tick periódico + jitter), `worker.go` (advisory lock por monitor),
+    `runner.go` (pipeline compartido con el check manual).
+  - `internal/retention/job.go` (barrido por lotes de `check_results` + sesiones expiradas, con
+    fallback a `STATMAN_RETENTION_DAYS`).
+  - Tests de jobs, scheduler, worker y retención.
+- API exportada para Wave 2:
+  - `scheduler.New(Deps)`, `(*Scheduler).Start/Stop/Client`, `scheduler.NewRunner(Deps)`,
+    `(*Runner).RunOnce`.
+  - `retention.New(Deps)`, `(*Job).Run/Worker/PeriodicJob`.
+- Comandos: `go build ./...`, `go test ./...`, `go vet ./...` → OK.
+- Handoff:
+  - `backend-core`: aplicar migraciones de River (`rivermigrate ... DirectionUp`) antes de
+    `Scheduler.Start`; pasar workers/periodic jobs de retención vía `Deps`.
+  - `api`: usar `Runner.RunOnce` en `POST /monitors/{id}/check`.
+- Deuda / contrato:
+  - `retention_policies` no tiene puerto de dominio; fallback a env.
+  - `DeleteOlderThan` no tiene variante por lote; retención usa `BatchDeleter` opcional.
+  - `AuditRepository` no expone borrado; la retención de auditoría queda pendiente.
+
+### 2026-11-18 frontend — done
+- Entregado:
+  - `apps/web` completo: Vite 5 + React 18 + TS strict + Tailwind, providers, cliente API con CSRF y
+    RFC 7807, auth context y rutas protegidas.
+  - Rutas: login, overview, monitores (lista/nuevo/detalle/edición), grupos, status pages, usuarios,
+    auditoría, ajustes y 404.
+  - Formulario dinámico desde JSON Schema (HTTP/TCP/ICMP, headers, arrays, enums) con fallback JSON.
+  - Tests Vitest: 10/10; lint: 0 errores, 5 warnings `react-refresh`.
+- Comandos: `pnpm build` (emite a `apps/server/web/dist`), `pnpm test`, `pnpm lint`.
+- Handoff:
+  - `qa`: e2e sobre las rutas implementadas.
+  - `api`: confirmar `GET /auth/me` (`user`, `role`, `permissions`, `csrf_token`) y alinear el schema
+    `SessionInfo` de OpenAPI.
+- Notas: `vite@5.4.21` fijado explícitamente; `pnpm-workspace.yaml` con `allowBuilds: esbuild`.
 
 ### 2026-11-12 database — done
 - Entregado:
