@@ -15,7 +15,7 @@
 | `checkers` | 1 | `done` | HTTP, TCP and ICMP checker registry with schemas, SSRF guard and tests | Ready for scheduler, API monitor descriptors and dynamic forms |
 | `scheduler-status` | 1 | `done` | River scheduler/worker, manual runner, state engine, uptime, retention job + tests | River migrations must run at startup; audit-log retention pending contract |
 | `frontend` | 1 | `done` | Vite/React/TS dashboard, dynamic HTTP/TCP/ICMP forms, pages, tests | OpenAPI `SessionInfo` vs `/auth/me` mismatch; 5 lint warnings (react-refresh) |
-| `statuspage` | 1 | `pending` | — | — |
+| `statuspage` | 1 | `done` | SSR handler, templates/CSS embebidos, JSON público, caché TTL, seguridad y golden tests | Incidencias/mantenimientos se renderizan vacíos (sin puerto de dominio) |
 | `qa` | 1 | `pending` | — | — |
 | `api` (handlers) | 2 | `pending` | — | — |
 | `backend-core` (wiring) | 2 | `pending` | — | — |
@@ -139,6 +139,21 @@ Añade una entrada al terminar tu tarea:
   - `frontend`: leer `csrf_token` de login/me y enviarlo como `X-CSRF-Token` en mutaciones.
 - Riesgos / deuda:
   - `app.buildScheduler`/`buildAPI` siguen siendo no-ops; el middleware aún no protege rutas.
+
+### 2026-11-18 statuspage — done
+- Entregado:
+  - `internal/statuspage/handler.go` (`NewHandler(Deps)`, `Mount`, rutas `/status/{slug}`,
+    `/status/{slug}.json`, `/api/public/status-pages/{slug}`, caché TTL 30s, cabeceras CSP/seguridad,
+    RFC 7807 en errores JSON).
+  - `view.go`/`render.go`: componentes ordenados, agregación de grupos (peor estado + uptime
+    ponderado), uptime por día, timezone del workspace, branding saneado.
+  - `templates/` + `static/style.css` embebidos; accesibilidad y auto-refresh.
+  - Tests: golden (up/degraded/no-data/404), JSON, agregación, XSS, caché, cabeceras, mount.
+- Comandos: `go build ./...`, `go test ./apps/server/internal/statuspage/...` → OK.
+- Handoff:
+  - `api`/`backend-core`: montar con `statuspage.Mount(router, handler)`.
+  - `qa`: e2e de `/status/{slug}` y JSON público.
+- Deuda: incidencias/mantenimientos quedan vacíos hasta que exista un puerto de dominio.
 
 ### 2026-11-18 scheduler-status — done
 - Entregado:
