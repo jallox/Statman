@@ -10,7 +10,7 @@ If you encounter any missunderstanding, you must ask the user what to do about i
 
 Make tests enough to ensure a propper function of all methods and classes before integrating it into the real product. Ensure that any case is studied and solved and no exceptions may cause application crash or unexpected behaviour.
 
-Ensure that the content below the three lines explain other AI agents how to understand this proyect.
+Ensure that the content below the three lines explain other AI agents how to understand this project.
 
 --- CUSTOM AGENTS.md CONTENT GOES UNDER THIS LINE ---
 
