@@ -11,7 +11,7 @@
 | `database` | 0 | `done` | Migraciones 00001/00002 + timescale opcional, 11 query files, sqlc store + adaptadores + tests | build/test/vet green; integración con testcontainers omitida (Docker no disponible) |
 | `api` (OpenAPI) | 0 | `done` | `api/openapi.yaml` (30 paths / 46 ops), `oapi-codegen.yaml`, chi server generado | generador fijado a v2.6.0 por compatibilidad con runtime v1.2.0 |
 | `devops` | 0 | `done` | Taskfile, Dockerfile(s), compose, CI, golangci, env example, LICENSE AGPL-3.0, README raíz, seed | 5 hallazgos de lint en código de otros scopes; Docker no ejecutado |
-| `auth` | 1 | `pending` | — | — |
+| `auth` | 1 | `partial` | Password, session, token, RBAC and bootstrap services | HTTP handler, middleware and API wiring still pending |
 | `checkers` | 1 | `done` | HTTP, TCP and ICMP checker registry with schemas, SSRF guard and tests | Ready for scheduler, API monitor descriptors and dynamic forms |
 | `scheduler-status` | 1 | `pending` | — | — |
 | `frontend` | 1 | `pending` | — | — |
@@ -215,6 +215,26 @@ Añade una entrada al terminar tu tarea:
 - Riesgos / deuda:
   - ICMP requires network capability in some container and host environments; privileged mode needs
     `CAP_NET_RAW` as documented in the checker schema.
+
+### 2026-11-18 auth — partial
+- Entregado:
+  - `apps/server/internal/auth` implements Argon2id password hashing, opaque session and CSRF
+    credentials, API token lifecycle, permission intersection, login, password change and bootstrap
+    admin services.
+  - API token validation accepts the documented fixed-length format even when the URL-safe encoded
+    secret includes underscore characters.
+- Comandos ejecutados:
+  - `go test ./apps/server/internal/auth/... -count=1` → OK.
+  - `go test ./...` → OK.
+  - `go vet ./...` → OK.
+- Handoff:
+  - `api`: mount cookie/Bearer middleware, CSRF validation and auth/token HTTP handlers around
+    `auth.Service`; use `HasPermission` and `IntersectPermissions` to enforce route access.
+  - `backend-core`: wire store repositories and configured clock into `auth.NewService`, then run
+    `BootstrapAdmin` only when both development seed settings are present.
+- Riesgos / deuda:
+  - The HTTP layer, login rate limiter and last-owner mutation guard need the API integration and
+    therefore remain intentionally unimplemented instead of being duplicated outside the API scope.
 
 ## 6. Notas del orquestador
 
