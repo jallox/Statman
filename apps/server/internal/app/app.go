@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"statman/apps/server/internal/auth"
 	"statman/apps/server/internal/config"
 	"statman/apps/server/internal/domain"
 	"statman/apps/server/internal/platform/clock"
@@ -20,6 +21,7 @@ import (
 	"statman/apps/server/internal/platform/logger"
 	"statman/apps/server/internal/platform/metrics"
 	"statman/apps/server/internal/platform/migrate"
+	"statman/apps/server/internal/store"
 )
 
 const (
@@ -34,6 +36,8 @@ type App struct {
 	clock   domain.Clock
 	metrics *metrics.Metrics
 	pool    *pgxpool.Pool
+	repos   *store.Repositories
+	auth    *auth.Service
 	router  chi.Router
 	server  *httpserver.Server
 }
@@ -54,7 +58,10 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 		return nil, err
 	}
 	a.buildStores()
-	a.buildAuth()
+	if err := a.buildAuth(ctx); err != nil {
+		a.pool.Close()
+		return nil, err
+	}
 	a.buildScheduler()
 	a.buildAPI()
 	a.buildRouter()
@@ -137,9 +144,23 @@ func (a *App) buildMigrations(ctx context.Context) error {
 	return nil
 }
 
-func (a *App) buildStores() {}
+func (a *App) buildStores() {
+	a.repos = store.NewRepositories(a.pool)
+}
 
-func (a *App) buildAuth() {}
+func (a *App) buildAuth(ctx context.Context) error {
+	a.auth = auth.NewService(auth.Deps{
+		Users: a.repos.Users, Sessions: a.repos.Sessions, APITokens: a.repos.APITokens,
+		Roles: a.repos.Roles, Audit: a.repos.Audit, Clock: a.clock,
+	})
+	if a.cfg.SeedAdminEmail == "" || a.cfg.SeedAdminPassword == "" {
+		return nil
+	}
+	if err := a.auth.BootstrapAdmin(ctx, a.cfg.SeedAdminEmail, a.cfg.SeedAdminPassword); err != nil {
+		return fmt.Errorf("bootstrap admin: %w", err)
+	}
+	return nil
+}
 
 func (a *App) buildScheduler() {}
 
@@ -151,6 +172,9 @@ func (a *App) buildRouter() {
 	router.Get("/readyz", a.handleReadyz)
 	if a.cfg.MetricsEnabled {
 		router.Method(http.MethodGet, "/metrics", a.metrics.Handler())
+	}
+	if a.auth != nil {
+		router.Mount("/api/v1/auth", auth.NewHandler(a.auth, a.cfg))
 	}
 	a.router = router
 }

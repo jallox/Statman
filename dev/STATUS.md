@@ -11,7 +11,7 @@
 | `database` | 0 | `done` | Migraciones 00001/00002 + timescale opcional, 11 query files, sqlc store + adaptadores + tests | build/test/vet green; integración con testcontainers omitida (Docker no disponible) |
 | `api` (OpenAPI) | 0 | `done` | `api/openapi.yaml` (30 paths / 46 ops), `oapi-codegen.yaml`, chi server generado | generador fijado a v2.6.0 por compatibilidad con runtime v1.2.0 |
 | `devops` | 0 | `done` | Taskfile, Dockerfile(s), compose, CI, golangci, env example, LICENSE AGPL-3.0, README raíz, seed | 5 hallazgos de lint en código de otros scopes; Docker no ejecutado |
-| `auth` | 1 | `partial` | Password, session, token, RBAC and bootstrap services | HTTP handler, middleware and API wiring still pending |
+| `auth` | 1 | `done` | Password, session, token, RBAC, bootstrap, HTTP handler, middleware, CSRF and tests | Router mounting of middleware on protected routes is Wave 2 |
 | `checkers` | 1 | `done` | HTTP, TCP and ICMP checker registry with schemas, SSRF guard and tests | Ready for scheduler, API monitor descriptors and dynamic forms |
 | `scheduler-status` | 1 | `partial` | State engine, uptime helper and manual check runner | River scheduling and retention jobs still pending |
 | `frontend` | 1 | `pending` | — | — |
@@ -119,6 +119,26 @@ Añade una entrada al terminar tu tarea:
   - Metrics registry only exposes Statman metrics (no Go/process collectors yet).
   - `buildStores/buildAuth/buildScheduler/buildAPI` are intentional no-ops until Wave 2.
   - No `app` package tests yet; health/readiness behaviour was verified by process smoke test.
+
+### 2026-11-18 auth — done
+- Entregado:
+  - `password.go` (Argon2id), `credentials.go` (tokens/sesiones/CSRF), `service.go`
+    (login/logout/me/change-password/tokens/bootstrap), `rbac.go` (permisos y scopes),
+    `http.go` (handler `/api/v1/auth/*`, `/api/v1/api-tokens`, middleware, `RequirePermission`,
+    context helpers) y tests.
+  - Wiring inicial en `internal/app` (store + auth + bootstrap + mount del handler).
+- Comandos ejecutados:
+  - `go build ./...`, `go test ./apps/server/internal/auth/...`, `go vet ./...` → OK.
+- Decisiones dentro del scope:
+  - CSRF derivado de forma determinista del token de sesión (`sha256("csrf:"+token)`), guardado
+    hasheado en DB. El token de sesión sigue siendo HttpOnly, por lo que no es accesible desde JS.
+  - Login devuelve `{user, csrf_token, expires_at}` y setea cookie; los API tokens no requieren CSRF.
+- Handoff:
+  - Wave 2 (`api`): montar `auth.Middleware` en `/api/v1` y `auth.RequirePermission` por ruta;
+    reutilizar `writeProblem`/`decodeJSON` o moverlos a un helper común para evitar duplicación.
+  - `frontend`: leer `csrf_token` de login/me y enviarlo como `X-CSRF-Token` en mutaciones.
+- Riesgos / deuda:
+  - `app.buildScheduler`/`buildAPI` siguen siendo no-ops; el middleware aún no protege rutas.
 
 ### 2026-11-12 database — done
 - Entregado:

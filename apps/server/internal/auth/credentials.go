@@ -15,11 +15,7 @@ func newSessionCredentials() (token, csrf string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	csrf, err = randomToken()
-	if err != nil {
-		return "", "", err
-	}
-	return token, csrf, nil
+	return token, csrfTokenForSession(token), nil
 }
 
 func newAPIToken() (raw, prefix string, err error) {
@@ -42,6 +38,11 @@ func randomToken() (string, error) {
 func hashToken(raw string) string {
 	sum := sha256.Sum256([]byte(raw))
 	return base64.RawStdEncoding.EncodeToString(sum[:])
+}
+
+func csrfTokenForSession(sessionToken string) string {
+	sum := sha256.Sum256([]byte("csrf:" + sessionToken))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
 func validAPIToken(raw string) bool {

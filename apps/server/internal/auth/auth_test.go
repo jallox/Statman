@@ -2,7 +2,11 @@ package auth
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -224,5 +228,55 @@ func TestPermissions(t *testing.T) {
 	}
 	if scopes := IntersectPermissions(viewer, []string{PermissionMonitorRead, PermissionSettingsWrite, PermissionMonitorRead}); len(scopes) != 1 || scopes[0] != PermissionMonitorRead {
 		t.Fatalf("scopes = %#v", scopes)
+	}
+}
+
+func TestHTTPLoginSessionCSRFAndLogout(t *testing.T) {
+	service, users, _ := newTestService(t)
+	role, _ := service.roles.GetByName(context.Background(), "owner")
+	hash, _ := hashPassword("correct password")
+	user := &domain.User{ID: uuid.New(), Email: "owner@example.com", PasswordHash: hash, RoleID: role.ID, IsActive: true}
+	users.byID[user.ID], users.byEmail[user.Email], users.count = user, user, 1
+	handler := NewHandler(service, nil)
+	loginRequest := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(`{"email":"owner@example.com","password":"correct password"}`))
+	loginResponse := httptest.NewRecorder()
+	handler.ServeHTTP(loginResponse, loginRequest)
+	if loginResponse.Code != http.StatusOK {
+		t.Fatalf("login status = %d: %s", loginResponse.Code, loginResponse.Body.String())
+	}
+	cookie := loginResponse.Result().Cookies()[0]
+	var payload struct {
+		CSRFToken string `json:"csrf_token"`
+	}
+	if err := json.NewDecoder(loginResponse.Body).Decode(&payload); err != nil {
+		t.Fatalf("decode login: %v", err)
+	}
+	if payload.CSRFToken == "" {
+		t.Fatal("login did not return CSRF token")
+	}
+
+	meRequest := httptest.NewRequest(http.MethodGet, "/me", nil)
+	meRequest.AddCookie(cookie)
+	meResponse := httptest.NewRecorder()
+	handler.ServeHTTP(meResponse, meRequest)
+	if meResponse.Code != http.StatusOK || !strings.Contains(meResponse.Body.String(), payload.CSRFToken) {
+		t.Fatalf("me = %d: %s", meResponse.Code, meResponse.Body.String())
+	}
+
+	logoutRequest := httptest.NewRequest(http.MethodPost, "/logout", nil)
+	logoutRequest.AddCookie(cookie)
+	logoutRequest.Header.Set(csrfHeaderName, payload.CSRFToken)
+	logoutResponse := httptest.NewRecorder()
+	handler.ServeHTTP(logoutResponse, logoutRequest)
+	if logoutResponse.Code != http.StatusNoContent {
+		t.Fatalf("logout status = %d", logoutResponse.Code)
+	}
+
+	deniedRequest := httptest.NewRequest(http.MethodPost, "/logout", nil)
+	deniedRequest.AddCookie(cookie)
+	deniedResponse := httptest.NewRecorder()
+	handler.ServeHTTP(deniedResponse, deniedRequest)
+	if deniedResponse.Code != http.StatusForbidden {
+		t.Fatalf("missing CSRF status = %d", deniedResponse.Code)
 	}
 }
