@@ -72,7 +72,7 @@ func NewFakeClock(now time.Time) *FakeClock {
 
 // NewEmptyRegistry creates a registry without built-in checkers.
 func NewEmptyRegistry() Registry {
-	return checkers.NewRegistry()
+	return checkers.NewEmptyRegistry()
 }
 
 // Runner is the scheduler manual-check pipeline.

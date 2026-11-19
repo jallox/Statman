@@ -22,7 +22,7 @@ test("login, create an HTTP monitor, run a check and read the result", async ({ 
   await page.goto("/monitors/new");
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Check type", { exact: true }).selectOption("http");
-  await page.getByLabel("URL", { exact: true }).fill(fixtureURL);
+  await page.getByRole("textbox", { name: /^URL/ }).fill(fixtureURL);
   await page.getByRole("button", { name: "Save monitor" }).click();
 
   await expect(page).toHaveURL(/\/monitors\/[0-9a-f-]+$/);
@@ -42,7 +42,7 @@ test("invalid monitor configuration surfaces a validation error", async ({ page 
   await page.goto("/monitors/new");
   await page.getByLabel("Name", { exact: true }).fill(`Invalid E2E monitor ${Date.now()}`);
   await page.getByLabel("Check type", { exact: true }).selectOption("http");
-  await page.getByLabel("URL", { exact: true }).fill("ftp://example.com/health");
+  await page.getByRole("textbox", { name: /^URL/ }).fill("ftp://example.com/health");
   await page.getByRole("button", { name: "Save monitor" }).click();
 
   await expect(page.getByText(/validation|invalid|fix the highlighted/i).first()).toBeVisible();

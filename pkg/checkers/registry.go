@@ -13,6 +13,11 @@ type registry struct {
 	checkers map[string]Checker
 }
 
+// NewEmptyRegistry returns a registry without built-in checkers.
+func NewEmptyRegistry() Registry {
+	return &registry{checkers: make(map[string]Checker)}
+}
+
 // NewRegistry returns a registry with every built-in checker registered and the
 // SSRF guard enabled.
 func NewRegistry() Registry {

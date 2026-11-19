@@ -273,21 +273,7 @@ func NewDefaultRegistry() checkers.Registry {
 }
 
 func builtInRegistry(allowPrivate bool) checkers.Registry {
-	registry := checkers.NewRegistry()
-	var guard *checkers.Guard
-	if allowPrivate {
-		guard = checkers.NewGuard(true)
-	}
-	for _, checker := range []checkers.Checker{
-		checkers.NewHTTPChecker(guard),
-		checkers.NewTCPChecker(guard),
-		checkers.NewICMPChecker(),
-	} {
-		if err := registry.Register(checker); err != nil {
-			panic(fmt.Sprintf("register checker %s: %v", checker.Type(), err))
-		}
-	}
-	return registry
+	return checkers.NewRegistryWithGuard(allowPrivate)
 }
 
 // CreateUser inserts an active user with the given built-in role name.

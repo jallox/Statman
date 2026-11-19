@@ -73,6 +73,9 @@ func TestAuthRBACRejectsViewerWrites(t *testing.T) {
 	}, session.CSRFToken)
 	assert.Equal(t, http.StatusForbidden, write.Status)
 
+	logout := server.Request(t, http.MethodPost, "/api/v1/auth/logout", nil, session.CSRFToken)
+	require.Equal(t, http.StatusNoContent, logout.Status)
+
 	unauthenticated := server.Request(t, http.MethodGet, "/api/v1/monitors", nil, "")
 	assert.Equal(t, http.StatusUnauthorized, unauthenticated.Status)
 }
