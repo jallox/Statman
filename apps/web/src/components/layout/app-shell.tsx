@@ -54,7 +54,7 @@ function NavGroup({
   return (
     <div className="mb-5">
       <p className="label-ui mb-1.5 px-3">{label}</p>
-      <nav aria-label={t("nav.main")} className="flex flex-col">
+      <nav aria-label={label} className="flex flex-col">
         {visible.map((item) => {
           const Icon = item.icon;
           return (
@@ -95,7 +95,7 @@ export function AppShell() {
         href="#main-content"
         className="sr-only border border-slate-300 bg-white px-3 py-2 text-[13px] font-medium text-slate-900 focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50"
       >
-        {t("nav.main")}
+        {t("nav.skipToContent")}
       </a>
 
       <div className="flex min-h-dvh w-full">

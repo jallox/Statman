@@ -4,8 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { buttonVariants, Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, PageHeader, Skeleton } from "@/components/ui/feedback";
 import {
   FieldError,
@@ -19,7 +18,7 @@ import { useToast } from "@/components/ui/toast";
 import { ApiError, api, type Descriptor, type MonitorCreate, type MonitorType } from "@/lib/api";
 import { zodResolver } from "@/lib/form";
 import { useI18n } from "@/lib/i18n";
-import { joinTags, parseTags } from "@/lib/utils";
+import { cn, joinTags, parseTags } from "@/lib/utils";
 import {
   configToPayload,
   createDefaultConfig,
@@ -100,6 +99,7 @@ export function MonitorFormPage() {
     watch,
     setValue,
     setError,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<MonitorFormValues>({
     resolver: zodResolver(schema),
@@ -112,6 +112,10 @@ export function MonitorFormPage() {
   const [jsonText, setJsonText] = useState("{}");
   const [jsonError, setJsonError] = useState<string | null>(null);
   const hydratedKey = useRef<string | null>(null);
+
+  const focusConfigField = (field: string) => {
+    requestAnimationFrame(() => document.getElementById(`config-${field}`)?.focus());
+  };
 
   const typesQuery = useQuery({
     queryKey: ["monitor-types"],
@@ -196,17 +200,21 @@ export function MonitorFormPage() {
       if (error instanceof ApiError) {
         if (error.status === 422) {
           const fieldErrors = error.fieldErrors;
-          let hasConfigError = false;
+          let firstConfigField: string | null = null;
           for (const [field, message] of Object.entries(fieldErrors)) {
             if (field.startsWith("config.")) {
               const configField = field.slice("config.".length);
               setConfigErrors((current) => ({ ...current, [configField]: message }));
-              hasConfigError = true;
+              if (!firstConfigField) firstConfigField = configField;
             } else if (isFormField(field)) {
               setError(field, { message });
+              setFocus(field);
             }
           }
-          if (hasConfigError) setJsonMode(false);
+          if (firstConfigField) {
+            setJsonMode(false);
+            focusConfigField(firstConfigField);
+          }
           toast.error(t("monitorForm.fixErrors"), error.detail);
           return;
         }
@@ -224,6 +232,7 @@ export function MonitorFormPage() {
       const parsed = parseJsonObject(jsonText);
       if (!parsed) {
         setJsonError(t("monitorForm.jsonInvalid"));
+        requestAnimationFrame(() => document.getElementById("monitor-config-json")?.focus());
         toast.error(t("monitorForm.jsonInvalid"));
         return;
       }
@@ -237,6 +246,8 @@ export function MonitorFormPage() {
       const validation = validateConfig(model, config, t);
       if (!validation.success) {
         setConfigErrors(validation.errors);
+        const firstField = Object.keys(validation.errors)[0];
+        if (firstField) focusConfigField(firstField);
         toast.error(t("monitorForm.fixErrors"));
         return;
       }
@@ -262,7 +273,7 @@ export function MonitorFormPage() {
     try {
       await mutation.mutateAsync(payload);
     } catch {
-      // Errors are surfaced by the mutation callbacks.
+      return;
     }
   });
 
@@ -341,22 +352,17 @@ export function MonitorFormPage() {
         title={isEdit ? t("monitorForm.editTitle") : t("monitorForm.createTitle")}
         description={isEdit ? t("monitorForm.editSubtitle") : t("monitorForm.createSubtitle")}
         actions={
-          <Link
-            to={backTo}
-            className="inline-flex items-center gap-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-          >
-            <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+          <Link to={backTo} className={buttonVariants({ variant: "outline" })}>
+            <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
             {t("common.back")}
           </Link>
         }
       />
 
-      <div className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("common.details")}</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-5">
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-slate-900">{t("common.details")}</h2>
+          <div className="panel grid gap-4 p-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Label htmlFor="monitor-name">{t("monitorForm.name")}</Label>
               <Input
@@ -416,7 +422,7 @@ export function MonitorFormPage() {
               <Input
                 id="monitor-tags"
                 className="mt-1"
-                placeholder="web, production"
+                placeholder="web, production…"
                 aria-describedby="monitor-tags-hint"
                 {...register("tags")}
               />
@@ -431,20 +437,18 @@ export function MonitorFormPage() {
                 <input
                   id="monitor-enabled"
                   type="checkbox"
-                  className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+                  className="h-4 w-4 border-slate-300 text-slate-900 focus:ring-sky-600"
                   {...register("enabled")}
                 />
                 {t("monitorForm.enabled")}
               </label>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("monitors.interval")}</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-slate-900">{t("monitors.interval")}</h2>
+          <div className="panel grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <Label htmlFor="monitor-interval">{t("monitorForm.interval")}</Label>
               <Input
@@ -519,50 +523,50 @@ export function MonitorFormPage() {
               <FieldHint>{t("monitorForm.recoveryThresholdHint")}</FieldHint>
               <FieldError>{errors.recovery_threshold?.message}</FieldError>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
-        <Card>
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <CardTitle>{t("monitorForm.configuration")}</CardTitle>
-                <p className="mt-1 text-sm text-slate-500">{t("monitorForm.configurationHint")}</p>
-              </div>
-              <div
-                className="inline-flex rounded-md border border-slate-300 p-0.5"
-                role="tablist"
-                aria-label={t("monitorForm.configuration")}
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={!jsonMode}
-                  disabled={!model?.supported && Boolean(model)}
-                  onClick={switchToForm}
-                  className={`rounded px-3 py-1 text-xs font-medium ${
-                    !jsonMode ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
-                  } disabled:cursor-not-allowed disabled:opacity-40`}
-                >
-                  {t("monitorForm.visualEditor")}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={jsonMode}
-                  onClick={switchToJson}
-                  className={`rounded px-3 py-1 text-xs font-medium ${
-                    jsonMode ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  {t("monitorForm.advancedJson")}
-                </button>
-              </div>
+        <section>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">{t("monitorForm.configuration")}</h2>
+              <p className="mt-0.5 text-xs text-slate-500">{t("monitorForm.configurationHint")}</p>
             </div>
-          </CardHeader>
-          <CardContent>
+            <div
+              className="flex items-center border border-slate-200 p-0.5"
+              role="tablist"
+              aria-label={t("monitorForm.configuration")}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!jsonMode}
+                disabled={!model?.supported && Boolean(model)}
+                onClick={switchToForm}
+                className={cn(
+                  "px-2.5 py-1 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40",
+                  !jsonMode ? "bg-sky-600 text-white" : "text-slate-600 hover:bg-slate-100",
+                )}
+              >
+                {t("monitorForm.visualEditor")}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={jsonMode}
+                onClick={switchToJson}
+                className={cn(
+                  "px-2.5 py-1 text-xs font-medium",
+                  jsonMode ? "bg-sky-600 text-white" : "text-slate-600 hover:bg-slate-100",
+                )}
+              >
+                {t("monitorForm.advancedJson")}
+              </button>
+            </div>
+          </div>
+          <div className="panel p-4">
             {model && !model.supported ? (
-              <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <p className="mb-3 border-l-2 border-l-amber-500 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                 {t("monitorForm.unsupported")} {t("monitorForm.unsupportedHint")}
               </p>
             ) : null}
@@ -601,16 +605,13 @@ export function MonitorFormPage() {
                 }}
               />
             ) : (
-              <p className="text-sm text-slate-500">{t("monitorForm.typesEmpty")}</p>
+              <p className="text-[13px] text-slate-500">{t("monitorForm.typesEmpty")}</p>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <Link
-            to={backTo}
-            className="rounded-md px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
-          >
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-4">
+          <Link to={backTo} className={buttonVariants({ variant: "ghost" })}>
             {t("common.cancel")}
           </Link>
           <Button type="submit" disabled={isSubmitting || mutation.isPending}>

@@ -106,6 +106,29 @@ func TestHTMLGoldenFiles(t *testing.T) {
 	}
 }
 
+func TestTimelineLabelsUseWorkspaceTimezone(t *testing.T) {
+	location := time.FixedZone("CET", 3600)
+	started := time.Date(2026, 1, 3, 12, 0, 0, 0, time.UTC)
+	view := &PageView{
+		Incidents: []IncidentView{{StartedAt: started}},
+		Maintenances: []MaintenanceView{{
+			StartsAt: started,
+			EndsAt:   started.Add(time.Hour),
+		}},
+	}
+
+	applyTimelineLabels(view, location)
+
+	assert.Equal(t, "2026-01-03 13:00 CET", view.Incidents[0].StartedLabel)
+	assert.Equal(t, "2026-01-03T12:00:00Z", view.Incidents[0].StartedAtISO)
+	assert.Equal(t, "2026-01-03 13:00 CET", view.Maintenances[0].StartsLabel)
+	assert.Equal(t, "2026-01-03T12:00:00Z", view.Maintenances[0].StartsAtISO)
+	assert.Equal(t, "2026-01-03 14:00 CET", view.Maintenances[0].EndsLabel)
+	assert.Equal(t, "2026-01-03T13:00:00Z", view.Maintenances[0].EndsAtISO)
+	assert.Empty(t, timelineLabel(time.Time{}, location))
+	assert.Empty(t, timelineISO(time.Time{}))
+}
+
 func TestJSONShapeAndOrdering(t *testing.T) {
 	f := newFixture(t)
 	names := []string{"Zulu", "Alpha", "Bravo"}
@@ -458,29 +481,30 @@ func TestGroupedComponentsRenderAsCollapsibleCards(t *testing.T) {
 			require.Equal(t, http.StatusOK, recorder.Code)
 			body := recorder.Body.String()
 
-			standaloneAt := strings.Index(body, `<h3 class="monitor-name">API</h3>`)
+			standaloneAt := strings.Index(body, `<h3 class="service-name">API</h3>`)
 			groupAt := strings.Index(body, `<summary class="group-summary">`)
 			require.NotEqual(t, -1, standaloneAt)
 			require.NotEqual(t, -1, groupAt)
 			assert.Less(t, standaloneAt, groupAt)
 
 			if test.wantOpen {
-				assert.Contains(t, body, `<details class="group-card status-card status-up" open>`)
+				assert.Contains(t, body, `<details class="service-group status-up" open>`)
 			} else {
-				assert.Contains(t, body, `<details class="group-card status-card status-up">`)
+				assert.Contains(t, body, `<details class="service-group status-up">`)
 			}
-			assert.Contains(t, body, `<span class="group-name">Payments</span>`)
-			assert.Contains(t, body, `2 services · 2 operational`)
-			assert.Contains(t, body, `<h3 class="monitor-name">Core API</h3>`)
-			assert.Contains(t, body, `<h3 class="monitor-name">Webhooks</h3>`)
+			assert.Contains(t, body, `<span class="group-title">Payments</span>`)
+			assert.Contains(t, body, `2 services · 2 operational · 100.00% uptime`)
+			assert.Contains(t, body, `<h3 class="service-name">Core API</h3>`)
+			assert.Contains(t, body, `<h3 class="service-name">Webhooks</h3>`)
 
+			nameAt := strings.Index(body, `<h3 class="service-name">API</h3>`)
+			statusAt := strings.Index(body, `<span class="service-status status-up">`)
 			barsAt := strings.Index(body, `<div class="uptime-bars" role="group" aria-label="Uptime history for API">`)
-			infoAt := strings.Index(body, `<div class="monitor-info">`)
-			nameAt := strings.Index(body, `<h3 class="monitor-name">API</h3>`)
+			require.NotEqual(t, -1, nameAt)
+			require.NotEqual(t, -1, statusAt)
 			require.NotEqual(t, -1, barsAt)
-			require.NotEqual(t, -1, infoAt)
-			assert.Less(t, barsAt, infoAt)
-			assert.Less(t, infoAt, nameAt)
+			assert.Less(t, nameAt, statusAt)
+			assert.Less(t, statusAt, barsAt)
 		})
 	}
 }
@@ -515,6 +539,62 @@ func TestDefaultStatusPageResolution(t *testing.T) {
 		require.Equal(t, http.StatusOK, recorder.Code)
 		assert.Contains(t, recorder.Body.String(), "Acme Status")
 	})
+}
+
+func TestEditorialStatusComposition(t *testing.T) {
+	f := newFixture(t)
+	recorder := request(t, f.handler, http.MethodGet, "/status/acme", nil)
+	require.Equal(t, http.StatusOK, recorder.Code)
+	body := recorder.Body.String()
+
+	assert.Contains(t, body, `<div class="container brand">`)
+	assert.Contains(t, body, `<h1 class="brand-name">Acme Status</h1>`)
+	assert.Contains(t, body, `<p class="brand-description">Live status of Acme services.</p>`)
+	assert.Contains(t, body, `<section class="overall-panel status-up" aria-labelledby="overall-heading">`)
+	assert.Contains(t, body, `<h2 id="overall-heading" class="overall-status status-up" role="status" aria-live="polite">`)
+	assert.Contains(t, body, `<p id="overall-message" class="overall-message">All monitored services are operating normally.</p>`)
+	assert.Contains(t, body, `<div class="container footer-inner">`)
+
+	css := string(stylesheet)
+	assert.Contains(t, css, "max-width: 64rem")
+	assert.Contains(t, css, ".activity-panel")
+	assert.NotContains(t, css, "text-transform: uppercase")
+	assert.NotContains(t, css, "linear-gradient")
+}
+
+func TestServiceListAndGroupSummaryComposition(t *testing.T) {
+	f := newFixture(t)
+	addGroupFixtureData(f, uuid.MustParse("44444444-4444-4444-4444-444444444444"))
+	recorder := request(t, f.handler, http.MethodGet, "/status/acme", nil)
+	require.Equal(t, http.StatusOK, recorder.Code)
+	body := recorder.Body.String()
+
+	assert.Contains(t, body, `<div class="service-list">`)
+	assert.Equal(t, 3, strings.Count(body, `<article class="service-row status-up">`))
+	assert.Contains(t, body, `<summary class="group-summary">`)
+	assert.Contains(t, body, `<span class="group-title">Payments</span>`)
+	assert.Contains(t, body, `2 services · 2 operational · 100.00% uptime`)
+	assert.Contains(t, body, `<div class="group-body">`)
+}
+
+func TestTimelineEmptyStateComposition(t *testing.T) {
+	f := newFixture(t)
+	recorder := request(t, f.handler, http.MethodGet, "/status/acme", nil)
+	require.Equal(t, http.StatusOK, recorder.Code)
+	body := recorder.Body.String()
+
+	assert.Contains(t, body, `<h2 id="activity-heading" class="section-title">Incident history</h2>`)
+	assert.Contains(t, body, `<section class="activity-panel" aria-labelledby="incidents-heading">`)
+	assert.Contains(t, body, `<h3 id="incidents-heading" class="panel-title">Incidents</h3>`)
+	assert.Contains(t, body, `<section class="activity-panel" aria-labelledby="maintenance-heading">`)
+	assert.Contains(t, body, `<h3 id="maintenance-heading" class="panel-title">Maintenance</h3>`)
+	assert.Contains(t, body, `<ol class="timeline">`)
+	assert.Equal(t, 2, strings.Count(body, `class="timeline-row timeline-empty"`))
+	assert.Contains(t, body, `<p class="timeline-title">No incidents reported</p>`)
+	assert.Contains(t, body, `<p class="timeline-title">No maintenance scheduled</p>`)
+	assert.Contains(t, body, `As of <time datetime="2026-01-03T12:00:00Z">2026-01-03 12:00 UTC</time>`)
+	assert.NotContains(t, body, "No active incidents.")
+	assert.NotContains(t, body, "No scheduled maintenance.")
 }
 
 func TestServiceRowsShowUptimePingAndResourceMetrics(t *testing.T) {

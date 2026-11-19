@@ -93,6 +93,25 @@ Formato:
   - Keep the approved Digital Brutalism system and only tune CSS; rejected because the user requested composition-level refinement, not a color pass.
 - Decisión del master: approved (user requested this visual direction explicitly in this session).
 
+### 2026-11-19 master — information-rich product redesign direction
+- Qué:
+   - Supersede the quiet-console direction with a complete, information-rich monitoring product that combines Bast.sh visual identity, Atlassian product structure and Uptime Kuma operational practicality.
+   - Internal app: persistent sidebar, contextual headers, functional toolbars, meaningful metric cards, structured panels and dense data tables; restore useful information instead of removing it for minimalism.
+   - Dashboard must expose overall health, status distribution, uptime statistics, response-time visualization, recent activity, monitors needing attention and incident placeholders where data exists.
+   - Monitor management and detail pages must expose filters, grouping, status, type, latency, uptime when available, last check, quick actions, history, check results and configuration.
+   - Public status pages must be a customer-facing product with brand header, prominent status panel, service/component groups, uptime and response metrics, separate incident and maintenance panels, and a professional footer.
+   - Typography and surfaces: sentence case, selective monospace for technical values, thin subtle borders, square/slightly rounded components, flat monochromatic surfaces with one accent, no neon/glassmorphism/gradient excess.
+- Por qué:
+   - The user clarified that the target is a mature, commercially viable, information-rich platform, not a minimalist website or experimental design.
+   - The previous direction over-corrected by removing useful dashboard and status-page information.
+- Impacto:
+   - Presentation-only changes in `apps/web/**` and `apps/server/internal/statuspage/**`, plus this STATUS record.
+   - No OpenAPI, database schema, environment variable, domain or route changes.
+   - Incidents, maintenance, subscriptions and real regional data have no implemented API in this phase; affected UI must use honest empty states and a contract proposal is required before adding them.
+- Alternativa:
+   - Continue the quiet-console composition and only add a few cards; rejected because the user explicitly requested complete product structure and richer information presentation.
+- Decisión del master: approved (user provided the authoritative brief in this session).
+
 ## 3. Decisiones registradas
 
 | Fecha | Decisión | Motivo |
@@ -643,6 +662,40 @@ Añade una entrada al terminar tu tarea:
     contradecir la paginación del listado.
 - Handoff:
   - Sin deuda nueva; sigue pendiente el e2e de viewer con credenciales reales.
+
+### 2026-11-19 master — information-rich product redesign done
+- Entregado:
+  - `apps/web`: dashboard con tarjetas de estado, distribución, uptime de los monitores con más señal, gráfico de latencia con ejes/leyenda, panel de atención, incidencias vacías honestas, actividad reciente y refresco de 30 s.
+  - `apps/web`: listado de monitores con resumen por estado, columna de uptime a 7 días, focos de error en formularios, tablas accesibles y paginación conservada.
+  - `apps/web`: detalle de monitor con tarjetas métricas, gráfico SVG con rango min/max traducido, región derivada de resultados y tabla de checks con columnas correctas.
+  - `apps/web`: administración más densa y consistente en grupos, status pages, usuarios, auditoría y ajustes; el token conserva su prefijo mono bajo el nombre.
+  - `statuspage`: contenedor ampliado a 64rem, panel de estado con superficie, lista de servicios con fondo y bordes, paneles separados de incidencias y mantenimiento, tiempos de timeline en la zona del workspace y footer profesional.
+  - Golden HTML regenerados y tests enfocados de composición, columnas y labels de timeline.
+- Comandos ejecutados:
+  - `pnpm --dir apps/web exec tsc --noEmit` → OK.
+  - `pnpm --dir apps/web build` → OK.
+  - `pnpm --dir apps/web test` → 11/11 OK.
+  - `pnpm --dir apps/web lint` → 0 errores, 5 warnings preexistentes de `react-refresh/only-export-components`.
+  - `gofmt -w apps/server/internal/statuspage/view.go apps/server/internal/statuspage/handler_test.go` → OK.
+  - `$env:UPDATE_GOLDEN='1'; go test ./apps/server/internal/statuspage/... -run TestHTMLGoldenFiles; Remove-Item Env:UPDATE_GOLDEN` → OK.
+  - `go test ./apps/server/internal/statuspage/...` → OK.
+  - `go build ./...`, `go test ./...`, `go vet ./...` → OK.
+  - `pnpm --dir tests/e2e test` con `.env` inyectado, `STATMAN_E2E_STATUS_SLUG=demo`, credenciales de seed, `STATMAN_E2E_BASE_URL=http://127.0.0.1:8087` y `STATMAN_E2E_FIXTURE_PORT=8107` → 5 passed, 1 skipped (viewer).
+  - `git diff --check` → sin errores.
+- Decisiones dentro del scope:
+  - La dirección `quiet console` queda supersedida por la propuesta `information-rich product redesign direction` registrada arriba.
+  - No se añadieron dependencias, variables de entorno, rutas, campos OpenAPI ni migraciones.
+  - Los campos nuevos de timeline en `PageView` son `json:"-"`; el JSON público mantiene su forma.
+  - Incidencias, mantenimientos, suscripciones y regiones reales siguen sin backend; la UI muestra estados vacíos honestos y requiere propuesta de contrato antes de inventar datos.
+  - El uptime del listado se calcula desde `GET /monitors/{id}/uptime?days=7` con caché de 60 s por monitor.
+- Handoff:
+  - `backend`: implementar incidencias, mantenimientos y suscriptores requiere una propuesta de contrato (dominio, OpenAPI, DB y permisos) antes de conectar los paneles vacíos.
+  - `qa`: el viewer e2e sigue necesitando credenciales reales; el resto del flujo está verde.
+  - `master`: revisión visual final en navegador recomendada para densidad y contraste.
+- Riesgos / deuda:
+  - Las métricas de uptime del listado dependen de una petición adicional por monitor en la página actual; la caché y el tamaño de página mitigan el coste.
+  - El gráfico de latencia usa una muestra acotada de ocho monitores; no es un agregado histórico de toda la flota.
+  - La deuda previa de rate limit de login, `SessionInfo` y lint de Go permanece sin cambios.
 
 ## 6. Notas del orquestador
 

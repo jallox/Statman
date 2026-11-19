@@ -1,15 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ExternalLink, Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useParams } from "react-router-dom";
 import { z } from "zod";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog, Dialog, DialogContent } from "@/components/ui/dialog";
 import { EmptyState, ErrorState, PageHeader, Skeleton, TableSkeleton } from "@/components/ui/feedback";
 import { FieldError, FieldHint, Input, Label, Select, Textarea } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { ApiError, api, type StatusPage, type StatusPageComponent } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -227,19 +227,23 @@ export function StatusPageDetailPage() {
     return (
       <div className="space-y-4">
         <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-64 w-full" />
+        <Card>
+          <TableSkeleton label={t("common.loading")} columns={4} />
+        </Card>
       </div>
     );
   }
 
   if (pageQuery.isError) {
     return (
-      <ErrorState
-        title={t("statusPages.loadFailedDetail")}
-        detail={pageQuery.error instanceof ApiError ? pageQuery.error.detail : undefined}
-        retryLabel={t("common.retry")}
-        onRetry={() => void pageQuery.refetch()}
-      />
+      <Card className="p-4">
+        <ErrorState
+          title={t("statusPages.loadFailedDetail")}
+          detail={pageQuery.error instanceof ApiError ? pageQuery.error.detail : undefined}
+          retryLabel={t("common.retry")}
+          onRetry={() => void pageQuery.refetch()}
+        />
+      </Card>
     );
   }
 
@@ -263,6 +267,10 @@ export function StatusPageDetailPage() {
   }
   const eligibleMonitors = monitors.filter((monitor) => eligibleMonitorIDs.has(monitor.id));
   const branding = settingsQuery.data?.branding ?? {};
+  const openComponentDialog = () => {
+    componentForm.reset();
+    setComponentOpen(true);
+  };
 
   return (
     <div>
@@ -271,38 +279,47 @@ export function StatusPageDetailPage() {
         description={`/${page.slug}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              to="/status-pages"
-              className="inline-flex items-center gap-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-            >
-              <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+            <Link to="/status-pages" className={buttonVariants({ variant: "secondary", size: "sm" })}>
               {t("common.back")}
             </Link>
             <a
               href={`/status/${page.slug}`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+              className={buttonVariants({ variant: "secondary", size: "sm" })}
             >
-              <ExternalLink aria-hidden="true" className="h-4 w-4" />
               {t("statusPages.viewPublic")}
             </a>
+            {canWrite ? (
+              <Button
+                type="submit"
+                form="status-page-form"
+                size="sm"
+                disabled={saveMutation.isPending}
+              >
+                {saveMutation.isPending ? t("common.saving") : t("common.save")}
+              </Button>
+            ) : null}
           </div>
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("statusPages.editTitle")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              className="space-y-4"
-              onSubmit={pageForm.handleSubmit((values) => saveMutation.mutate(values))}
-              noValidate
-            >
-              <div className="grid gap-4 sm:grid-cols-2">
+      <form
+        id="status-page-form"
+        className="grid items-start gap-4 lg:grid-cols-2"
+        onSubmit={pageForm.handleSubmit((values) => saveMutation.mutate(values))}
+        noValidate
+      >
+        <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("statusPages.editTitle")}</CardTitle>
+              <span className="meta-text">
+                {t("common.updatedAt")}: {formatDateTime(page.updated_at, localeTag)}
+              </span>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="page-name">{t("statusPages.name")}</Label>
                   <Input
@@ -326,150 +343,160 @@ export function StatusPageDetailPage() {
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+              <label className="mt-3 flex items-center gap-2 text-sm font-medium text-slate-700">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+                  className="size-4 accent-sky-600"
                   {...pageForm.register("is_public")}
                 />
                 {t("statusPages.isPublic")}
               </label>
 
-              <div className="border-t border-slate-100 pt-4">
-                <h3 className="text-sm font-semibold text-slate-900">{t("statusPages.branding")}</h3>
-                <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <Label htmlFor="page-config-title">{t("statusPages.configTitle")}</Label>
-                    <Input id="page-config-title" className="mt-1" {...pageForm.register("config_title")} />
-                  </div>
-                  <div>
-                    <Label htmlFor="page-logo">{t("statusPages.logoUrl")}</Label>
-                    <Input id="page-logo" className="mt-1" {...pageForm.register("logo_url")} />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <Label htmlFor="page-config-description">
-                      {t("statusPages.configDescription")}
-                    </Label>
-                    <Textarea
-                      id="page-config-description"
-                      className="mt-1 min-h-20"
-                      {...pageForm.register("config_description")}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="page-color">{t("statusPages.primaryColor")}</Label>
-                    <input
-                      id="page-color"
-                      type="color"
-                      className="mt-1 h-9 w-full rounded-md border border-slate-300 bg-white p-1"
-                      {...pageForm.register("primary_color")}
-                    />
-                    <FieldError>{pageForm.formState.errors.primary_color?.message}</FieldError>
-                  </div>
-                  <div>
-                    <Label htmlFor="page-days">{t("statusPages.uptimeDays")}</Label>
-                    <Input
-                      id="page-days"
-                      type="number"
-                      min={1}
-                      max={365}
-                      className="mt-1"
-                      {...pageForm.register("uptime_days")}
-                    />
-                    <FieldError>{pageForm.formState.errors.uptime_days?.message}</FieldError>
-                  </div>
-                </div>
+              <div className="mt-4 border-t border-slate-200 pt-4">
+                <Label htmlFor="page-default-monitor">{t("statusPages.defaultMonitor")}</Label>
+                <Select
+                  id="page-default-monitor"
+                  className="mt-1"
+                  disabled={!canWrite}
+                  {...pageForm.register("default_monitor_id")}
+                >
+                  <option value="">{t("statusPages.noDefaultMonitor")}</option>
+                  {eligibleMonitors.map((monitor) => (
+                    <option key={monitor.id} value={monitor.id}>
+                      {monitor.name}
+                    </option>
+                  ))}
+                </Select>
+                <FieldHint>{t("statusPages.defaultMonitorHint")}</FieldHint>
+              </div>
+            </CardContent>
+          </Card>
 
-                <label className="mt-4 flex items-center gap-2 text-sm font-medium text-slate-700">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("statusPages.branding")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="page-config-title">{t("statusPages.configTitle")}</Label>
+                  <Input
+                    id="page-config-title"
+                    className="mt-1"
+                    {...pageForm.register("config_title")}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="page-logo">{t("statusPages.logoUrl")}</Label>
+                  <Input id="page-logo" className="mt-1" {...pageForm.register("logo_url")} />
+                </div>
+                <div className="sm:col-span-2">
+                  <Label htmlFor="page-config-description">
+                    {t("statusPages.configDescription")}
+                  </Label>
+                  <Textarea
+                    id="page-config-description"
+                    className="mt-1 min-h-20"
+                    {...pageForm.register("config_description")}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="page-color">{t("statusPages.primaryColor")}</Label>
+                  <input
+                    id="page-color"
+                    type="color"
+                    className="mt-1 h-9 w-full border border-slate-300 bg-white p-1"
+                    {...pageForm.register("primary_color")}
+                  />
+                  <FieldError>{pageForm.formState.errors.primary_color?.message}</FieldError>
+                </div>
+                <div>
+                  <Label htmlFor="page-days">{t("statusPages.uptimeDays")}</Label>
+                  <Input
+                    id="page-days"
+                    type="number"
+                    min={1}
+                    max={365}
+                    className="mt-1 tabular-nums"
+                    {...pageForm.register("uptime_days")}
+                  />
+                  <FieldError>{pageForm.formState.errors.uptime_days?.message}</FieldError>
+                </div>
+                <label className="flex items-center gap-2 text-sm font-medium text-slate-700 sm:col-span-2">
                   <input
                     type="checkbox"
-                    className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+                    className="size-4 accent-sky-600"
                     {...pageForm.register("show_uptime")}
                   />
                   {t("statusPages.showUptime")}
                 </label>
-
-                <div className="mt-4 border-t border-slate-100 pt-4">
-                  <Label htmlFor="page-default-monitor">{t("statusPages.defaultMonitor")}</Label>
-                  <Select
-                    id="page-default-monitor"
-                    className="mt-1"
-                    disabled={!canWrite}
-                    {...pageForm.register("default_monitor_id")}
-                  >
-                    <option value="">{t("statusPages.noDefaultMonitor")}</option>
-                    {eligibleMonitors.map((monitor) => (
-                      <option key={monitor.id} value={monitor.id}>
-                        {monitor.name}
-                      </option>
-                    ))}
-                  </Select>
-                  <FieldHint>{t("statusPages.defaultMonitorHint")}</FieldHint>
-                </div>
               </div>
-
-              <div className="flex justify-end">
-                <Button type="submit" disabled={!canWrite || saveMutation.isPending}>
-                  {saveMutation.isPending ? t("common.saving") : t("common.save")}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
 
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle>{t("statusPages.components")}</CardTitle>
-              {canWrite ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    componentForm.reset();
-                    setComponentOpen(true);
-                  }}
-                >
-                  <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-                  {t("statusPages.newComponent")}
-                </Button>
-              ) : null}
-            </div>
+            <CardTitle>{t("statusPages.components")}</CardTitle>
+            {canWrite ? (
+              <Button size="sm" variant="secondary" onClick={openComponentDialog}>
+                {t("statusPages.newComponent")}
+              </Button>
+            ) : null}
           </CardHeader>
           {componentsQuery.isLoading ? (
-            <TableSkeleton label={t("common.loading")} columns={2} />
+            <TableSkeleton label={t("common.loading")} columns={5} />
           ) : componentsQuery.isError ? (
             <div className="p-4">
               <ErrorState
-                title={t("common.error")}
+                title={t("statusPages.componentsLoadFailed")}
                 retryLabel={t("common.retry")}
                 onRetry={() => void componentsQuery.refetch()}
               />
             </div>
           ) : components.length === 0 ? (
-            <EmptyState title={t("statusPages.noComponents")} />
+            <EmptyState
+              title={t("statusPages.noComponents")}
+              action={
+                canWrite ? (
+                  <Button size="sm" variant="secondary" onClick={openComponentDialog}>
+                    {t("statusPages.newComponent")}
+                  </Button>
+                ) : null
+              }
+            />
           ) : (
-            <ul className="divide-y divide-slate-100">
-              {components.map((component) => (
-                <li key={component.id} className="flex items-start justify-between gap-3 px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-900">{component.name}</p>
-                    <p className="text-xs text-slate-500">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("statusPages.componentName")}</TableHead>
+                  <TableHead>{t("statusPages.componentSource")}</TableHead>
+                  <TableHead>{t("statusPages.showUptimeShort")}</TableHead>
+                  <TableHead>{t("statusPages.groupDefault")}</TableHead>
+                  <TableHead className="w-10">
+                    <span className="sr-only">{t("common.actions")}</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {components.map((component) => (
+                  <TableRow key={component.id}>
+                    <TableCell className="font-medium text-slate-900">{component.name}</TableCell>
+                    <TableCell className="text-xs text-slate-600">
                       {component.monitor_id
                         ? (monitorNames.get(component.monitor_id) ?? component.monitor_id)
                         : component.monitor_group_id
                           ? (groupNames.get(component.monitor_group_id) ?? component.monitor_group_id)
                           : "—"}
-                    </p>
-                    <div className="mt-1 flex items-center gap-2">
-                      <Badge variant="outline">#{component.sort_order}</Badge>
-                      {component.show_uptime ? (
-                        <Badge variant="info">{t("statusPages.showUptimeShort")}</Badge>
-                      ) : null}
+                    </TableCell>
+                    <TableCell className="text-xs text-slate-600">
+                      {t(component.show_uptime ? "common.yes" : "common.no")}
+                    </TableCell>
+                    <TableCell>
                       {component.monitor_group_id ? (
                         <Select
                           aria-label={t("statusPages.groupDefault")}
-                          className="h-7 w-24 text-xs"
+                          className="h-7 w-20 px-2 text-xs"
                           disabled={!canWrite || brandingMutation.isPending}
                           value={brandingGroupDefault(branding, component.id)}
                           onChange={(event) =>
@@ -485,34 +512,35 @@ export function StatusPageDetailPage() {
                           <option value="open">{t("statusPages.groupOpen")}</option>
                           <option value="closed">{t("statusPages.groupClosed")}</option>
                         </Select>
+                      ) : (
+                        <span className="text-xs text-slate-400">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {canWrite ? (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t("common.delete")}
+                          className="hover:text-rose-600"
+                          onClick={() => setDeleteComponent(component)}
+                        >
+                          <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                        </Button>
                       ) : null}
-                    </div>
-                  </div>
-                  {canWrite ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={t("common.delete")}
-                      onClick={() => setDeleteComponent(component)}
-                    >
-                      <Trash2 aria-hidden="true" className="h-4 w-4 text-rose-600" />
-                    </Button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </Card>
-      </div>
-
-      <p className="mt-4 text-xs text-slate-500">
-        {t("common.updatedAt")}: {formatDateTime(page.updated_at, localeTag)}
-      </p>
+      </form>
 
       <Dialog open={componentOpen} onOpenChange={setComponentOpen}>
         <DialogContent title={t("statusPages.newComponent")}>
           <form
-            className="space-y-4"
+            className="space-y-3"
             onSubmit={componentForm.handleSubmit((values) =>
               createComponentMutation.mutate(values),
             )}
@@ -538,25 +566,26 @@ export function StatusPageDetailPage() {
                 {...componentForm.register("description")}
               />
             </div>
-            <div>
-              <Label htmlFor="component-monitor">{t("statusPages.componentMonitor")}</Label>
-              <Select id="component-monitor" className="mt-1" {...componentForm.register("monitor_id")}>
-                <option value="">{t("common.none")}</option>
-                {(monitorsQuery.data?.items ?? []).map((monitor) => (
-                  <option key={monitor.id} value={monitor.id}>
-                    {monitor.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="component-group">{t("statusPages.componentGroup")}</Label>
-              <Select
-                id="component-group"
-                className="mt-1"
-                {...componentForm.register("monitor_group_id")}
-              >
-                <option value="">{t("common.none")}</option>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="component-monitor">{t("statusPages.componentMonitor")}</Label>
+                <Select id="component-monitor" className="mt-1" {...componentForm.register("monitor_id")}>
+                  <option value="">{t("common.none")}</option>
+                  {(monitorsQuery.data?.items ?? []).map((monitor) => (
+                    <option key={monitor.id} value={monitor.id}>
+                      {monitor.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="component-group">{t("statusPages.componentGroup")}</Label>
+                <Select
+                  id="component-group"
+                  className="mt-1"
+                  {...componentForm.register("monitor_group_id")}
+                >
+                  <option value="">{t("common.none")}</option>
                   {(groupsQuery.data?.items ?? []).map((group) => (
                     <option key={group.id} value={group.id}>
                       {group.name}
@@ -564,27 +593,28 @@ export function StatusPageDetailPage() {
                   ))}
                 </Select>
               </div>
-              {selectedGroupID ? (
-                <div>
-                  <Label htmlFor="component-default-open">{t("statusPages.groupDefault")}</Label>
-                  <Select
-                    id="component-default-open"
-                    className="mt-1"
-                    {...componentForm.register("default_open")}
-                  >
-                    <option value="open">{t("statusPages.groupOpen")}</option>
-                    <option value="closed">{t("statusPages.groupClosed")}</option>
-                  </Select>
-                </div>
-              ) : null}
-              <div className="grid grid-cols-2 gap-4">
+            </div>
+            {selectedGroupID ? (
+              <div>
+                <Label htmlFor="component-default-open">{t("statusPages.groupDefault")}</Label>
+                <Select
+                  id="component-default-open"
+                  className="mt-1"
+                  {...componentForm.register("default_open")}
+                >
+                  <option value="open">{t("statusPages.groupOpen")}</option>
+                  <option value="closed">{t("statusPages.groupClosed")}</option>
+                </Select>
+              </div>
+            ) : null}
+            <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="component-sort">{t("groups.sortOrder")}</Label>
                 <Input
                   id="component-sort"
                   type="number"
                   step={1}
-                  className="mt-1"
+                  className="mt-1 tabular-nums"
                   {...componentForm.register("sort_order")}
                 />
                 <FieldError>{componentErrors.sort_order?.message}</FieldError>
@@ -592,7 +622,7 @@ export function StatusPageDetailPage() {
               <label className="mt-6 flex items-center gap-2 text-sm font-medium text-slate-700">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+                  className="size-4 accent-sky-600"
                   {...componentForm.register("show_uptime")}
                 />
                 {t("statusPages.showUptimeShort")}

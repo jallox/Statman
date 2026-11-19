@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog, Dialog, DialogContent } from "@/components/ui/dialog";
@@ -15,7 +14,7 @@ import { ApiError, api, type User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { zodResolver } from "@/lib/form";
 import { useI18n } from "@/lib/i18n";
-import { formatDateTime } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 
 function buildSchema(t: (key: string, values?: Record<string, string | number>) => string) {
   return z.object({
@@ -64,6 +63,7 @@ export function UsersPage() {
     handleSubmit,
     reset,
     setError,
+    setFocus,
     formState: { errors },
   } = useForm<UserValues>({
     resolver: zodResolver(buildSchema(t)),
@@ -121,33 +121,32 @@ export function UsersPage() {
     },
   });
 
+  const openCreateDialog = () => {
+    setEditing(null);
+    setDialogOpen(true);
+  };
   const roles = rolesQuery.data?.items ?? [];
   const rolesById = new Map(roles.map((role) => [role.id, role.name]));
   const users = usersQuery.data?.items ?? [];
 
   return (
     <div>
-      <PageHeader
-        title={t("users.title")}
-        description={t("users.subtitle")}
-        actions={
-          canWrite ? (
-            <Button
-              onClick={() => {
-                setEditing(null);
-                setDialogOpen(true);
-              }}
-            >
-              <Plus aria-hidden="true" className="h-4 w-4" />
-              {t("users.new")}
-            </Button>
-          ) : null
-        }
-      />
+      <PageHeader title={t("users.title")} description={t("users.subtitle")} />
 
       <Card>
+        <div className="panel-header">
+          <h2 className="text-xs font-semibold text-slate-700">{t("nav.users")}</h2>
+          <div className="flex items-center gap-3">
+            {canWrite ? (
+              <Button size="sm" variant="secondary" onClick={openCreateDialog}>
+                {t("users.new")}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
         {usersQuery.isLoading ? (
-          <TableSkeleton label={t("common.loading")} />
+          <TableSkeleton label={t("common.loading")} columns={6} />
         ) : usersQuery.isError ? (
           <div className="p-4">
             <ErrorState
@@ -161,7 +160,13 @@ export function UsersPage() {
           <EmptyState
             title={t("users.empty")}
             description={t("users.emptyHint")}
-            action={canWrite ? <Button onClick={() => setDialogOpen(true)}>{t("users.new")}</Button> : null}
+            action={
+              canWrite ? (
+                <Button size="sm" variant="secondary" onClick={openCreateDialog}>
+                  {t("users.new")}
+                </Button>
+              ) : null
+            }
           />
         ) : (
           <Table>
@@ -172,7 +177,7 @@ export function UsersPage() {
                 <TableHead>{t("users.role")}</TableHead>
                 <TableHead>{t("users.status")}</TableHead>
                 <TableHead>{t("users.lastLogin")}</TableHead>
-                <TableHead className="text-right">{t("common.actions")}</TableHead>
+                <TableHead className="w-20 text-right">{t("common.actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -180,15 +185,20 @@ export function UsersPage() {
                 <TableRow key={user.id}>
                   <TableCell className="font-medium text-slate-900">{user.name}</TableCell>
                   <TableCell className="text-slate-600">{user.email}</TableCell>
+                  <TableCell className="text-slate-600">{rolesById.get(user.role_id) ?? user.role_id}</TableCell>
                   <TableCell>
-                    <Badge variant="info">{rolesById.get(user.role_id) ?? user.role_id}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={user.is_active ? "success" : "outline"}>
+                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "size-1.5 rounded-full",
+                          user.is_active ? "bg-emerald-500" : "bg-slate-400",
+                        )}
+                      />
                       {user.is_active ? t("users.active") : t("users.inactive")}
-                    </Badge>
+                    </span>
                   </TableCell>
-                  <TableCell className="text-xs text-slate-500">
+                  <TableCell className="meta-text">
                     {formatDateTime(user.last_login_at, localeTag)}
                   </TableCell>
                   <TableCell>
@@ -197,22 +207,23 @@ export function UsersPage() {
                         <>
                           <Button
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             aria-label={t("common.edit")}
                             onClick={() => {
                               setEditing(user);
                               setDialogOpen(true);
                             }}
                           >
-                            <Pencil aria-hidden="true" className="h-4 w-4" />
+                            <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
                           </Button>
                           <Button
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             aria-label={t("common.delete")}
+                            className="hover:text-rose-600"
                             onClick={() => setDeleteTarget(user)}
                           >
-                            <Trash2 aria-hidden="true" className="h-4 w-4 text-rose-600" />
+                            <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                           </Button>
                         </>
                       ) : null}
@@ -227,16 +238,12 @@ export function UsersPage() {
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent title={editing ? t("common.edit") : t("users.new")}>
-          {rolesQuery.isError ? (
-            <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              {t("users.rolesLoadFailed")}
-            </p>
-          ) : null}
           <form
-            className="space-y-4"
+            className="space-y-3"
             onSubmit={handleSubmit((values) => {
               if (!editing && !values.password) {
                 setError("password", { message: t("validation.required") });
+                setFocus("password");
                 return;
               }
               saveMutation.mutate(values);
@@ -259,6 +266,8 @@ export function UsersPage() {
                 id="user-email"
                 type="email"
                 className="mt-1"
+                autoComplete="email"
+                spellCheck={false}
                 aria-invalid={Boolean(errors.email)}
                 {...register("email")}
               />
@@ -266,7 +275,12 @@ export function UsersPage() {
             </div>
             <div>
               <Label htmlFor="user-role">{t("users.role")}</Label>
-              <Select id="user-role" className="mt-1" {...register("role_id")}>
+              <Select
+                id="user-role"
+                className="mt-1"
+                aria-invalid={Boolean(errors.role_id || rolesQuery.isError)}
+                {...register("role_id")}
+              >
                 <option value="">—</option>
                 {roles.map((role) => (
                   <option key={role.id} value={role.id}>
@@ -274,7 +288,11 @@ export function UsersPage() {
                   </option>
                 ))}
               </Select>
-              <FieldError>{errors.role_id?.message}</FieldError>
+              <FieldError>
+                {rolesQuery.isError
+                  ? t("users.rolesLoadFailed")
+                  : errors.role_id?.message}
+              </FieldError>
             </div>
             <div>
               <Label htmlFor="user-password">{t("users.password")}</Label>
@@ -292,11 +310,7 @@ export function UsersPage() {
               <FieldError>{errors.password?.message}</FieldError>
             </div>
             <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-              <input
-                type="checkbox"
-                className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
-                {...register("is_active")}
-              />
+              <input type="checkbox" className="size-4 accent-sky-600" {...register("is_active")} />
               {t("users.active")}
             </label>
             <div className="flex justify-end gap-2">

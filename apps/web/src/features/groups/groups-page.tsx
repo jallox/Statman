@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -96,29 +96,30 @@ export function GroupsPage() {
     },
   });
 
+  const openCreateDialog = () => {
+    setEditing(null);
+    setDialogOpen(true);
+  };
+  const groups = groupsQuery.data?.items ?? [];
+
   return (
     <div>
-      <PageHeader
-        title={t("groups.title")}
-        description={t("groups.subtitle")}
-        actions={
-          canWrite ? (
-            <Button
-              onClick={() => {
-                setEditing(null);
-                setDialogOpen(true);
-              }}
-            >
-              <Plus aria-hidden="true" className="h-4 w-4" />
-              {t("groups.new")}
-            </Button>
-          ) : null
-        }
-      />
+      <PageHeader title={t("groups.title")} description={t("groups.subtitle")} />
 
       <Card>
+        <div className="panel-header">
+          <h2 className="text-xs font-semibold text-slate-700">{t("nav.groups")}</h2>
+          <div className="flex items-center gap-3">
+            {canWrite ? (
+              <Button size="sm" variant="secondary" onClick={openCreateDialog}>
+                {t("groups.new")}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
         {groupsQuery.isLoading ? (
-          <TableSkeleton label={t("common.loading")} columns={3} />
+          <TableSkeleton label={t("common.loading")} columns={5} />
         ) : groupsQuery.isError ? (
           <div className="p-4">
             <ErrorState
@@ -128,12 +129,16 @@ export function GroupsPage() {
               onRetry={() => void groupsQuery.refetch()}
             />
           </div>
-        ) : (groupsQuery.data?.items ?? []).length === 0 ? (
+        ) : groups.length === 0 ? (
           <EmptyState
             title={t("groups.empty")}
             description={t("groups.emptyHint")}
             action={
-              canWrite ? <Button onClick={() => setDialogOpen(true)}>{t("groups.new")}</Button> : null
+              canWrite ? (
+                <Button size="sm" variant="secondary" onClick={openCreateDialog}>
+                  {t("groups.new")}
+                </Button>
+              ) : null
             }
           />
         ) : (
@@ -144,16 +149,16 @@ export function GroupsPage() {
                 <TableHead>{t("groups.description")}</TableHead>
                 <TableHead>{t("groups.sortOrder")}</TableHead>
                 <TableHead>{t("common.updatedAt")}</TableHead>
-                <TableHead className="text-right">{t("common.actions")}</TableHead>
+                <TableHead className="w-20 text-right">{t("common.actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(groupsQuery.data?.items ?? []).map((group) => (
+              {groups.map((group) => (
                 <TableRow key={group.id}>
                   <TableCell className="font-medium text-slate-900">{group.name}</TableCell>
                   <TableCell className="text-slate-600">{group.description || "—"}</TableCell>
-                  <TableCell className="tabular-nums">{group.sort_order}</TableCell>
-                  <TableCell className="text-xs text-slate-500">
+                  <TableCell className="tabular-nums text-slate-600">{group.sort_order}</TableCell>
+                  <TableCell className="meta-text">
                     {formatDateTime(group.updated_at, localeTag)}
                   </TableCell>
                   <TableCell>
@@ -162,22 +167,23 @@ export function GroupsPage() {
                         <>
                           <Button
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             aria-label={t("groups.edit")}
                             onClick={() => {
                               setEditing(group);
                               setDialogOpen(true);
                             }}
                           >
-                            <Pencil aria-hidden="true" className="h-4 w-4" />
+                            <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
                           </Button>
                           <Button
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             aria-label={t("common.delete")}
+                            className="hover:text-rose-600"
                             onClick={() => setDeleteTarget(group)}
                           >
-                            <Trash2 aria-hidden="true" className="h-4 w-4 text-rose-600" />
+                            <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                           </Button>
                         </>
                       ) : null}
@@ -193,7 +199,7 @@ export function GroupsPage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent title={editing ? t("groups.edit") : t("groups.new")}>
           <form
-            className="space-y-4"
+            className="space-y-3"
             onSubmit={handleSubmit((values) => saveMutation.mutate(values))}
             noValidate
           >
@@ -222,7 +228,7 @@ export function GroupsPage() {
                 id="group-sort"
                 type="number"
                 step={1}
-                className="mt-1"
+                className="mt-1 tabular-nums"
                 aria-invalid={Boolean(errors.sort_order)}
                 {...register("sort_order")}
               />

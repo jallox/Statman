@@ -11,22 +11,22 @@
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
-<div class="brand">
-{{if .LogoURL}}<img class="brand-logo" src="{{.LogoURL}}" alt="" width="40" height="40" loading="lazy">{{end}}
+<div class="container brand">
+{{if .LogoURL}}<img class="brand-logo" src="{{.LogoURL}}" alt="" width="28" height="28">{{end}}
 <div class="brand-text">
-<h1 class="site-title">{{.Title}}</h1>
-{{if .Description}}<p class="site-description">{{.Description}}</p>{{end}}
+<h1 class="brand-name">{{.Title}}</h1>
+{{if .Description}}<p class="brand-description">{{.Description}}</p>{{end}}
 </div>
 </div>
 </header>
-<main id="main" class="site-main">
+<main id="main" class="container site-main">
 {{template "content" .}}
 </main>
 <footer class="site-footer">
-<p>
+<div class="container footer-inner">
 {{if .PoweredBy}}<span class="powered-by">{{.PoweredBy}}</span>{{end}}
-{{if .UpdatedLabel}}<span class="updated">Last updated <time datetime="{{.UpdatedAtISO}}">{{.UpdatedLabel}}</time></span>{{end}}
-</p>
+{{if .UpdatedLabel}}<span class="updated">Updated <time datetime="{{.UpdatedAtISO}}">{{.UpdatedLabel}}</time></span>{{end}}
+</div>
 </footer>
 </body>
 </html>{{end}}

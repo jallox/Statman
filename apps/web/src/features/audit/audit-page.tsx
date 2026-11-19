@@ -1,4 +1,3 @@
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState, ErrorState, PageHeader, TableSkeleton } from "@/components/ui/feedback";
@@ -6,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ApiError, api, type AuditLog } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { usePaginatedQuery } from "@/lib/query";
-import { formatDateTime } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 
 export function AuditPage() {
   const { t, localeTag } = useI18n();
@@ -20,7 +19,7 @@ export function AuditPage() {
 
       <Card>
         {pagination.isLoading ? (
-          <TableSkeleton label={t("common.loading")} />
+          <TableSkeleton label={t("common.loading")} columns={5} />
         ) : pagination.isError ? (
           <div className="p-4">
             <ErrorState
@@ -46,18 +45,18 @@ export function AuditPage() {
             <TableBody>
               {pagination.items.map((entry) => (
                 <TableRow key={entry.id}>
-                  <TableCell className="whitespace-nowrap text-xs text-slate-500">
+                  <TableCell className="meta-text whitespace-nowrap">
                     {formatDateTime(entry.created_at, localeTag)}
                   </TableCell>
-                  <TableCell className="font-mono text-xs text-slate-600">
+                  <TableCell className={cn("text-xs text-slate-600", entry.actor_user_id && "font-mono")}>
                     {entry.actor_user_id ?? t("audit.system")}
                   </TableCell>
-                  <TableCell>
-                    <Badge variant="outline">{entry.action}</Badge>
-                  </TableCell>
+                  <TableCell className="text-xs text-slate-600">{entry.action}</TableCell>
                   <TableCell className="text-xs text-slate-600">
                     <span className="font-medium text-slate-800">{entry.resource_type}</span>
-                    {entry.resource_id ? <span className="font-mono"> · {entry.resource_id}</span> : null}
+                    {entry.resource_id ? (
+                      <span className="block font-mono text-xs text-slate-500">{entry.resource_id}</span>
+                    ) : null}
                   </TableCell>
                   <TableCell className="font-mono text-xs text-slate-500">{entry.ip}</TableCell>
                 </TableRow>
@@ -67,7 +66,8 @@ export function AuditPage() {
         )}
 
         {!pagination.isLoading && !pagination.isError && pagination.items.length > 0 ? (
-          <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
+          <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-2.5">
+            <span className="meta-text">{t("audit.page", { page: pagination.pageIndex + 1 })}</span>
             <div className="flex gap-2">
               <Button
                 variant="outline"
@@ -86,7 +86,6 @@ export function AuditPage() {
                 {t("common.next")}
               </Button>
             </div>
-            <span className="text-xs text-slate-500">{pagination.pageIndex + 1}</span>
           </div>
         ) : null}
       </Card>

@@ -11,22 +11,28 @@
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
-<div class="brand">
-<img class="brand-logo" src="https://example.com/logo.svg" alt="" width="40" height="40" loading="lazy">
+<div class="container brand">
+<img class="brand-logo" src="https://example.com/logo.svg" alt="" width="28" height="28">
 <div class="brand-text">
-<h1 class="site-title">Acme Status</h1>
-<p class="site-description">Live status of Acme services.</p>
+<h1 class="brand-name">Acme Status</h1>
+<p class="brand-description">Live status of Acme services.</p>
 </div>
 </div>
 </header>
-<main id="main" class="site-main">
+<main id="main" class="container site-main">
 
-<section class="overall" aria-labelledby="overall-heading">
-<h2 id="overall-heading" class="section-title">Current status</h2>
-<p class="overall-status status-up" role="status" aria-live="polite">
+<section class="overall-panel status-up" aria-labelledby="overall-heading">
+<div class="overall-main">
+<h2 id="overall-heading" class="overall-status status-up" role="status" aria-live="polite">
 <span class="status-dot" aria-hidden="true"></span>
-<span class="status-text">Operational</span>
-</p>
+<span>Operational</span>
+</h2>
+<p id="overall-message" class="overall-message">All monitored services are operating normally.</p>
+</div>
+<div class="overall-side">
+<span class="meta-label">Current state</span>
+<span class="overall-updated">Updated <time datetime="2026-01-03T12:00:00Z">2026-01-03 12:00 UTC</time></span>
+</div>
 </section>
 
 <section class="services" aria-labelledby="services-heading">
@@ -37,23 +43,27 @@
 
 <div class="service-list">
 
-<article class="monitor-card status-card status-up">
+<article class="service-row status-up">
+<div class="service-heading">
+<h3 class="service-name">API</h3>
+<span class="service-status status-up">
+<span class="status-dot" aria-hidden="true"></span>
+<span>Operational</span>
+</span>
+</div>
+<p class="service-description">Public API</p>
 
 <div class="uptime-bars" role="group" aria-label="Uptime history for API">
 <span class="uptime-bar is-no-data" role="img" aria-label="No data on 2026-01-01" title="2026-01-01: no data"></span><span class="uptime-bar is-no-data" role="img" aria-label="No data on 2026-01-02" title="2026-01-02: no data"></span><span class="uptime-bar is-no-data" role="img" aria-label="No data on 2026-01-03" title="2026-01-03: no data"></span>
 </div>
 
-<div class="monitor-info">
-<span class="badge status-up">
-<span class="status-dot" aria-hidden="true"></span>
-<span class="status-text">Operational</span>
-</span>
-<p class="uptime-summary">No uptime data over the last 3 days</p>
 
-<p class="monitor-description">Public API</p>
+<p class="service-details">
+<span>No uptime data over the last 3 days</span>
 
-</div>
-<h3 class="monitor-name">API</h3>
+</p>
+
+
 </article>
 
 
@@ -69,26 +79,57 @@
 
 </section>
 
-<section class="incidents" aria-labelledby="incidents-heading">
-<h2 id="incidents-heading" class="section-title">Active incidents</h2>
+<section class="activity" aria-labelledby="activity-heading">
+<div class="section-heading">
+<h2 id="activity-heading" class="section-title">Incident history</h2>
+<span class="section-meta">As of <time datetime="2026-01-03T12:00:00Z">2026-01-03 12:00 UTC</time></span>
+</div>
 
-<p class="empty">No active incidents.</p>
+<div class="activity-grid">
+<section class="activity-panel" aria-labelledby="incidents-heading">
+<div class="panel-heading">
+<h3 id="incidents-heading" class="panel-title">Incidents</h3>
+<span class="panel-meta">0</span>
+</div>
+<ol class="timeline">
 
+<li class="timeline-row timeline-empty">
+<span class="timeline-marker" aria-hidden="true"></span>
+<div class="timeline-content">
+<p class="timeline-title">No incidents reported</p>
+<p class="timeline-detail">Incidents affecting monitored services will appear here.</p>
+</div>
+</li>
+
+</ol>
 </section>
 
-<section class="maintenances" aria-labelledby="maintenances-heading">
-<h2 id="maintenances-heading" class="section-title">Scheduled maintenance</h2>
+<section class="activity-panel" aria-labelledby="maintenance-heading">
+<div class="panel-heading">
+<h3 id="maintenance-heading" class="panel-title">Maintenance</h3>
+<span class="panel-meta">0</span>
+</div>
+<ol class="timeline">
 
-<p class="empty">No scheduled maintenance.</p>
+<li class="timeline-row timeline-empty">
+<span class="timeline-marker" aria-hidden="true"></span>
+<div class="timeline-content">
+<p class="timeline-title">No maintenance scheduled</p>
+<p class="timeline-detail">Planned maintenance windows will appear here.</p>
+</div>
+</li>
 
+</ol>
+</section>
+</div>
 </section>
 
 </main>
 <footer class="site-footer">
-<p>
+<div class="container footer-inner">
 <span class="powered-by">Powered by Statman</span>
-<span class="updated">Last updated <time datetime="2026-01-03T12:00:00Z">2026-01-03 12:00 UTC</time></span>
-</p>
+<span class="updated">Updated <time datetime="2026-01-03T12:00:00Z">2026-01-03 12:00 UTC</time></span>
+</div>
 </footer>
 </body>
 </html>

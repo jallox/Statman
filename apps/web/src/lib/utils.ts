@@ -62,6 +62,13 @@ export function uptimeTone(pct: number, totalChecks: number): string {
   return "bg-rose-500";
 }
 
+export function uptimeTextTone(pct: number, totalChecks: number): string {
+  if (totalChecks === 0) return "text-slate-500";
+  if (pct >= 99) return "text-emerald-700";
+  if (pct >= 95) return "text-amber-700";
+  return "text-rose-700";
+}
+
 export function toIsoDate(value: Date): string {
   return value.toISOString();
 }

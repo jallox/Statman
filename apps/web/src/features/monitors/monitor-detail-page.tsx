@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Pencil, Play, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Badge, StatusBadge } from "@/components/ui/badge";
 import { buttonVariants, Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -13,6 +12,7 @@ import { ApiError, api, type CheckResult } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { statusKey, useI18n } from "@/lib/i18n";
 import {
+  cn,
   formatDate,
   formatDateTime,
   formatLatency,
@@ -20,6 +20,13 @@ import {
   joinTags,
   uptimeTone,
 } from "@/lib/utils";
+
+const statusDot: Record<string, string> = {
+  up: "bg-emerald-500",
+  degraded: "bg-amber-500",
+  down: "bg-rose-500",
+  unknown: "bg-slate-400",
+};
 
 export function MonitorDetailPage() {
   const { id = "" } = useParams<{ id: string }>();
@@ -84,8 +91,8 @@ export function MonitorDetailPage() {
     return (
       <div className="space-y-4">
         <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-28 w-full" />
-        <Skeleton className="h-48 w-full" />
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-40 w-full" />
       </div>
     );
   }
@@ -110,6 +117,11 @@ export function MonitorDetailPage() {
   const uptime = uptimeQuery.data?.items ?? [];
   const results = [...(resultsQuery.data?.items ?? [])].reverse();
   const transitions = findTransitions(results);
+  const region = results.find((result) => result.location_id)?.location_id;
+  const uptimeChecks = uptime.reduce((total, day) => total + day.total_checks, 0);
+  const uptimeSuccesses = uptime.reduce((total, day) => total + day.up_checks, 0);
+  const uptimePercentageValue =
+    uptimeChecks > 0 ? (uptimeSuccesses / uptimeChecks) * 100 : null;
 
   return (
     <div>
@@ -117,8 +129,8 @@ export function MonitorDetailPage() {
         title={monitor.name}
         description={monitor.description || undefined}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Link to="/monitors" className={buttonVariants({ variant: "outline" })}>
+          <>
+            <Link to="/monitors" className={buttonVariants({ variant: "ghost" })}>
               <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
               {t("monitorDetail.backToList")}
             </Link>
@@ -142,56 +154,76 @@ export function MonitorDetailPage() {
               </Link>
             ) : null}
             {canWrite ? (
-              <Button variant="danger" onClick={() => setConfirmDelete(true)} aria-label={t("common.delete")}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="hover:text-rose-700"
+                onClick={() => setConfirmDelete(true)}
+                aria-label={t("common.delete")}
+              >
                 <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
               </Button>
             ) : null}
-          </div>
+          </>
         }
       />
 
-      <div className="grid gap-px border border-slate-200 bg-slate-200 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="bg-white p-4">
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="panel px-4 py-3">
           <p className="label-ui">{t("monitorDetail.currentState")}</p>
-          <div className="mt-2">
-            <StatusBadge status={status} label={t(statusKey(status))} />
+          <div className="mt-1.5">
+            <StatusText status={status} label={t(statusKey(status))} />
           </div>
         </div>
-        <StatCard label={t("monitorDetail.latency")} value={formatLatency(monitor.state?.last_latency_ms, localeTag)} />
-        <StatCard
-          label={t("monitorDetail.lastChecked")}
-          value={
-            monitor.state?.last_checked_at
+        <div className="panel px-4 py-3">
+          <p className="label-ui">{t("monitorDetail.latency")}</p>
+          <p className="metric-value mt-1">{formatLatency(monitor.state?.last_latency_ms, localeTag)}</p>
+        </div>
+        <div className="panel px-4 py-3">
+          <p className="label-ui">{t("monitorDetail.uptimeTitle")}</p>
+          <p className="metric-value mt-1">{formatPercent(uptimePercentageValue, localeTag)}</p>
+          <p className="meta-text mt-0.5">
+            {t("monitorDetail.checksWindow", { count: uptimeChecks })}
+          </p>
+        </div>
+        <div className="panel px-4 py-3">
+          <p className="label-ui">{t("monitorDetail.lastChecked")}</p>
+          <p className="mt-1 text-[13px] font-medium text-slate-900">
+            {monitor.state?.last_checked_at
               ? formatDateTime(monitor.state.last_checked_at, localeTag)
-              : t("monitorDetail.notChecked")
-          }
-        />
-        <StatCard
-          label={t("monitorDetail.lastChange")}
-          value={formatDateTime(monitor.state?.last_status_change_at, localeTag)}
-        />
+              : t("monitorDetail.notChecked")}
+          </p>
+          <p className="meta-text mt-0.5">
+            {monitor.state?.last_status_change_at
+              ? t("monitorDetail.lastChange")
+              : t("monitorDetail.notChecked")}
+          </p>
+        </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border border-slate-200 bg-white px-4 py-3">
-        <Meta label="TYPE" value={monitor.type.toUpperCase()} />
-        <Meta label={t("monitorDetail.region").toUpperCase()} value="LOCAL" />
-        <Meta label={t("monitorDetail.interval").toUpperCase()} value={`${monitor.interval_seconds}S`} />
-        <Meta label={t("monitorDetail.timeout").toUpperCase()} value={`${monitor.timeout_ms}MS`} />
-        {monitor.tags?.length ? <Meta label="TAGS" value={joinTags(monitor.tags)} /> : null}
-        {monitor.enabled ? null : <Badge variant="outline">{t("common.disabled")}</Badge>}
-      </div>
+      <section className="mb-4">
+        <h2 className="mb-2 text-sm font-semibold text-slate-900">{t("common.details")}</h2>
+        <div className="panel px-4">
+          <MetaRow label={t("common.type")} value={monitor.type} mono />
+          {region ? <MetaRow label={t("monitorDetail.region")} value={region} mono /> : null}
+          <MetaRow label={t("monitorDetail.interval")} value={`${monitor.interval_seconds} s`} mono />
+          <MetaRow label={t("monitorDetail.timeout")} value={`${monitor.timeout_ms} ms`} mono />
+          {monitor.tags?.length ? <MetaRow label={t("common.tags")} value={joinTags(monitor.tags)} /> : null}
+          {monitor.enabled ? null : <MetaRow label={t("common.status")} value={t("common.disabled")} />}
+        </div>
+      </section>
 
-      <div className="mt-6 grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+      <div className="grid gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>{t("monitorDetail.responseHistory")}</CardTitle>
-            <span className="meta-text">{results.length} SAMPLES</span>
+            <span className="meta-text">{t("monitorDetail.samples", { count: results.length })}</span>
           </CardHeader>
           <CardContent>
             {resultsQuery.isLoading ? (
               <Skeleton className="h-40 w-full" />
             ) : results.length === 0 ? (
-              <p className="py-12 text-center text-sm text-slate-600">{t("monitorDetail.noChartData")}</p>
+              <p className="py-12 text-center text-[13px] text-slate-500">{t("monitorDetail.noChartData")}</p>
             ) : (
               <LatencyChart results={results} label={t("monitorDetail.responseHistory")} localeTag={localeTag} />
             )}
@@ -201,7 +233,6 @@ export function MonitorDetailPage() {
         <Card>
           <CardHeader>
             <CardTitle>{t("monitorDetail.uptimeTitle")}</CardTitle>
-            <span className="meta-text">90D</span>
           </CardHeader>
           <CardContent>
             {uptimeQuery.isLoading ? (
@@ -213,7 +244,7 @@ export function MonitorDetailPage() {
                 onRetry={() => void uptimeQuery.refetch()}
               />
             ) : uptime.length === 0 ? (
-              <p className="text-sm text-slate-600">{t("monitorDetail.uptimeNoData")}</p>
+              <p className="text-[13px] text-slate-500">{t("monitorDetail.uptimeNoData")}</p>
             ) : (
               <>
                 <div className="flex h-20 items-end gap-px bg-slate-100 p-px" role="img" aria-label={t("monitorDetail.uptimeTitle")}>
@@ -239,44 +270,32 @@ export function MonitorDetailPage() {
                   <span>{formatDate(uptime[0]?.day, localeTag)}</span>
                   <span>{formatDate(uptime[uptime.length - 1]?.day, localeTag)}</span>
                 </div>
-                <p className="meta-text mt-4">{t("monitorDetail.uptimeSubtitle")}</p>
+                <p className="mt-3 text-xs text-slate-500">{t("monitorDetail.uptimeSubtitle")}</p>
               </>
             )}
           </CardContent>
         </Card>
       </div>
 
-      <Card className="mt-4">
-        <CardHeader>
-          <CardTitle>{t("monitorDetail.transitions")}</CardTitle>
-          <span className="meta-text">{String(transitions.length).padStart(2, "0")}</span>
-        </CardHeader>
-        <CardContent className="p-0">
-          {transitions.length === 0 ? (
-            <p className="px-4 py-8 text-center text-sm text-slate-600">{t("monitorDetail.noChartData")}</p>
-          ) : (
-            <ul className="divide-y divide-slate-200">
-              {transitions.map((result) => (
-                <li key={result.id} className="grid grid-cols-[auto_1fr_auto] items-center gap-4 px-4 py-2.5">
-                  <span className="meta-text w-20">{formatDateTime(result.checked_at, localeTag)}</span>
-                  <span className="text-xs uppercase text-slate-800">
-                    {result.status === "up" ? "→ STABLE" : result.status.toUpperCase()}
-                  </span>
-                  <span className="meta-text">{formatLatency(result.latency_ms, localeTag)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+      <DetailSection title={t("monitorDetail.transitions")} count={transitions.length}>
+        {transitions.length === 0 ? (
+          <p className="px-4 py-6 text-center text-[13px] text-slate-500">{t("monitorDetail.noChartData")}</p>
+        ) : (
+          <ul className="divide-y divide-slate-200">
+            {transitions.map((result) => (
+              <li key={result.id} className="grid grid-cols-[auto_1fr_auto] items-center gap-4 px-4 py-2">
+                <span className="meta-text">{formatDateTime(result.checked_at, localeTag)}</span>
+                <span className="text-[13px] text-slate-800">→ {t(statusKey(result.status))}</span>
+                <span className="meta-text">{formatLatency(result.latency_ms, localeTag)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DetailSection>
 
-      <Card className="mt-4">
-        <CardHeader>
-          <CardTitle>{t("monitorDetail.resultsTitle")}</CardTitle>
-          <span className="meta-text">{results.length}</span>
-        </CardHeader>
+      <DetailSection title={t("monitorDetail.resultsTitle")} count={results.length}>
         {resultsQuery.isLoading ? (
-          <TableSkeleton label={t("common.loading")} />
+          <TableSkeleton label={t("common.loading")} columns={5} />
         ) : resultsQuery.isError ? (
           <div className="p-4">
             <ErrorState
@@ -305,11 +324,9 @@ export function MonitorDetailPage() {
                     {formatDateTime(result.checked_at, localeTag)}
                   </TableCell>
                   <TableCell>
-                    <StatusBadge status={result.status} label={t(statusKey(result.status))} />
+                    <StatusText status={result.status} label={t(statusKey(result.status))} />
                   </TableCell>
-                  <TableCell className="text-xs tabular-nums">
-                    {httpCode(result) ?? "—"}
-                  </TableCell>
+                  <TableCell className="font-mono text-xs">{httpCode(result) ?? "—"}</TableCell>
                   <TableCell className="text-xs tabular-nums">
                     {formatLatency(result.latency_ms, localeTag)}
                   </TableCell>
@@ -320,7 +337,7 @@ export function MonitorDetailPage() {
                         <summary className="cursor-pointer text-slate-500">
                           {t("monitorDetail.metadata")}
                         </summary>
-                        <pre className="mt-1 max-h-32 overflow-auto border border-slate-200 bg-slate-50 p-2 text-[11px]">
+                        <pre className="mt-1 max-h-32 overflow-auto border border-slate-200 bg-slate-50 p-2 font-mono text-[11px]">
                           {JSON.stringify(result.metadata, null, 2)}
                         </pre>
                       </details>
@@ -331,19 +348,15 @@ export function MonitorDetailPage() {
             </TableBody>
           </Table>
         )}
-      </Card>
+      </DetailSection>
 
-      <Card className="mt-4">
-        <CardHeader>
-          <CardTitle>{t("monitorDetail.configuration")}</CardTitle>
-          <span className="meta-text">JSON</span>
-        </CardHeader>
-        <CardContent>
-          <pre className="max-h-72 overflow-auto border border-slate-200 bg-slate-50 p-3 text-xs">
+      <DetailSection title={t("monitorDetail.configuration")}>
+        <div className="p-4">
+          <pre className="max-h-72 overflow-auto border border-slate-200 bg-slate-50 p-3 font-mono text-xs">
             {JSON.stringify(monitor.config, null, 2)}
           </pre>
-        </CardContent>
-      </Card>
+        </div>
+      </DetailSection>
 
       <ConfirmDialog
         open={confirmDelete}
@@ -359,21 +372,41 @@ export function MonitorDetailPage() {
   );
 }
 
-function Meta({ label, value }: { label: string; value: string }) {
+function DetailSection({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count?: number;
+  children: ReactNode;
+}) {
   return (
-    <div>
-      <p className="label-ui">{label}</p>
-      <p className="mt-0.5 text-xs text-slate-900">{value}</p>
+    <section className="mt-5">
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
+        {count === undefined ? null : <span className="meta-text">{count}</span>}
+      </div>
+      <div className="panel">{children}</div>
+    </section>
+  );
+}
+
+function MetaRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,10rem)_1fr] gap-4 border-b border-slate-200 py-2 last:border-b-0">
+      <span className="text-xs text-slate-500">{label}</span>
+      <span className={cn("text-[13px] text-slate-900", mono && "font-mono")}>{value}</span>
     </div>
   );
 }
 
-function StatCard({ label, value }: { label: string; value: string }) {
+function StatusText({ status, label }: { status: string; label: string }) {
   return (
-    <div className="bg-white p-4">
-      <p className="label-ui">{label}</p>
-      <p className="mt-2 text-sm font-semibold tabular-nums text-slate-900">{value}</p>
-    </div>
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-slate-700">
+      <span className={cn("size-1.5 rounded-full", statusDot[status] ?? "bg-slate-400")} aria-hidden="true" />
+      {label}
+    </span>
   );
 }
 
@@ -396,6 +429,7 @@ function findTransitions(results: CheckResult[]): CheckResult[] {
 }
 
 function LatencyChart({ results, label, localeTag }: { results: CheckResult[]; label: string; localeTag: string }) {
+  const { t } = useI18n();
   const values = results.map((result) => result.latency_ms);
   const max = Math.max(1, ...values);
   const min = Math.min(...values);
@@ -418,21 +452,37 @@ function LatencyChart({ results, label, localeTag }: { results: CheckResult[]; l
         aria-label={label}
       >
         {[10, 20, 30].map((y) => (
-          <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="#E2E8F0" strokeWidth="0.3" vectorEffect="non-scaling-stroke" />
+          <line
+            key={y}
+            x1="0"
+            x2="100"
+            y1={y}
+            y2={y}
+            className="text-slate-200"
+            stroke="currentColor"
+            strokeWidth="0.3"
+            vectorEffect="non-scaling-stroke"
+          />
         ))}
-        <polygon points={area} fill="#2F5BEA" fillOpacity="0.08" />
+        <polygon points={area} className="fill-sky-600" fillOpacity="0.08" />
         <polyline
           points={points}
+          className="text-sky-600"
           fill="none"
-          stroke="#2456E6"
+          stroke="currentColor"
           strokeWidth="1.2"
           strokeLinejoin="miter"
           vectorEffect="non-scaling-stroke"
         />
       </svg>
-      <div className="meta-text mt-2 flex items-center justify-between">
+      <div className="meta-text mt-2 flex items-center justify-between gap-2">
         <span>{formatDate(results[0]?.checked_at, localeTag)}</span>
-        <span>MIN {min}MS / MAX {max}MS</span>
+        <span className="whitespace-nowrap">
+          {t("monitorDetail.minMax", {
+            min: formatLatency(min, localeTag),
+            max: formatLatency(max, localeTag),
+          })}
+        </span>
         <span>{formatDate(results[results.length - 1]?.checked_at, localeTag)}</span>
       </div>
     </div>

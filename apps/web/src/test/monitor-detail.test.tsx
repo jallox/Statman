@@ -110,10 +110,10 @@ describe("monitor detail", () => {
 
     expect(await screen.findByRole("heading", { name: "API health" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Response time history" })).toBeInTheDocument();
-    expect(screen.getByText("MIN 50MS / MAX 200MS")).toBeInTheDocument();
+    expect(screen.getByText("Min 50 ms / max 200 ms")).toBeInTheDocument();
     expect(screen.getAllByTitle(/uptime/i)).toHaveLength(2);
     expect(screen.getByRole("heading", { name: "Status transitions" })).toBeInTheDocument();
-    expect(screen.getByText(/→ STABLE/)).toBeInTheDocument();
+    expect(screen.getByText(/→ Up/)).toBeInTheDocument();
     expect(screen.getAllByText("503")).toHaveLength(1);
   });
 });

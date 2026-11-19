@@ -67,6 +67,7 @@ type PageView struct {
 	PrimaryColor       string          `json:"-"`
 	StatusLabel        string          `json:"-"`
 	StatusClass        string          `json:"-"`
+	StatusMessage      string          `json:"-"`
 	UpdatedLabel       string          `json:"-"`
 	UpdatedAtISO       string          `json:"-"`
 	Timezone           string          `json:"-"`
@@ -134,10 +135,12 @@ type BarView struct {
 }
 
 type IncidentView struct {
-	Title     string    `json:"title"`
-	Status    string    `json:"status"`
-	Severity  string    `json:"severity"`
-	StartedAt time.Time `json:"started_at"`
+	Title        string    `json:"title"`
+	Status       string    `json:"status"`
+	Severity     string    `json:"severity"`
+	StartedAt    time.Time `json:"started_at"`
+	StartedLabel string    `json:"-"`
+	StartedAtISO string    `json:"-"`
 }
 
 type MaintenanceView struct {
@@ -146,6 +149,10 @@ type MaintenanceView struct {
 	Status      string    `json:"status"`
 	StartsAt    time.Time `json:"starts_at"`
 	EndsAt      time.Time `json:"ends_at"`
+	StartsLabel string    `json:"-"`
+	StartsAtISO string    `json:"-"`
+	EndsLabel   string    `json:"-"`
+	EndsAtISO   string    `json:"-"`
 }
 
 type builder struct {
@@ -246,12 +253,14 @@ func (b *builder) Build(ctx context.Context, slug string) (*PageView, error) {
 		Maintenances:       []MaintenanceView{},
 		StatusLabel:        statusLabel(global),
 		StatusClass:        statusClass(global),
+		StatusMessage:      statusMessage(global, len(components)),
 		UpdatedLabel:       now.In(location).Format("2006-01-02 15:04 MST"),
 		UpdatedAtISO:       now.Format(time.RFC3339),
 		Timezone:           location.String(),
 		AutoRefreshSeconds: b.autoRefresh,
 		ShowUptimeLegend:   showLegend,
 	}
+	applyTimelineLabels(pageView, location)
 	applyBranding(pageView, page, settings, b.poweredBy)
 	return pageView, nil
 }
@@ -491,6 +500,33 @@ func (b *builder) loadRecentResults(ctx context.Context, state *buildState, id u
 	})
 	state.recent[id] = samples
 	return samples, nil
+}
+
+func applyTimelineLabels(view *PageView, location *time.Location) {
+	for i := range view.Incidents {
+		view.Incidents[i].StartedLabel = timelineLabel(view.Incidents[i].StartedAt, location)
+		view.Incidents[i].StartedAtISO = timelineISO(view.Incidents[i].StartedAt)
+	}
+	for i := range view.Maintenances {
+		view.Maintenances[i].StartsLabel = timelineLabel(view.Maintenances[i].StartsAt, location)
+		view.Maintenances[i].StartsAtISO = timelineISO(view.Maintenances[i].StartsAt)
+		view.Maintenances[i].EndsLabel = timelineLabel(view.Maintenances[i].EndsAt, location)
+		view.Maintenances[i].EndsAtISO = timelineISO(view.Maintenances[i].EndsAt)
+	}
+}
+
+func timelineLabel(value time.Time, location *time.Location) string {
+	if value.IsZero() {
+		return ""
+	}
+	return value.In(location).Format("2006-01-02 15:04 MST")
+}
+
+func timelineISO(value time.Time) string {
+	if value.IsZero() {
+		return ""
+	}
+	return value.UTC().Format(time.RFC3339)
 }
 
 func applyBranding(view *PageView, page *domain.StatusPage, settings *domain.WorkspaceSettings, poweredBy string) {
@@ -1007,6 +1043,22 @@ func statusLabel(status domain.MonitorStatus) string {
 
 func statusClass(status domain.MonitorStatus) string {
 	return string(normalizeStatus(status))
+}
+
+func statusMessage(status domain.MonitorStatus, components int) string {
+	if components == 0 {
+		return "No services are monitored on this page yet."
+	}
+	switch normalizeStatus(status) {
+	case domain.StatusUp:
+		return "All monitored services are operating normally."
+	case domain.StatusDegraded:
+		return "Some services are reporting degraded performance."
+	case domain.StatusDown:
+		return "Some services are currently unavailable."
+	default:
+		return "Service status is not available yet."
+	}
 }
 
 func loadLocation(name string) *time.Location {

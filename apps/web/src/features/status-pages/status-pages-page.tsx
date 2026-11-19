@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
+import { Copy, ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
 import { z } from "zod";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog, Dialog, DialogContent } from "@/components/ui/dialog";
 import { EmptyState, ErrorState, PageHeader, TableSkeleton } from "@/components/ui/feedback";
@@ -16,7 +15,7 @@ import { ApiError, api, type StatusPage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { zodResolver } from "@/lib/form";
 import { useI18n } from "@/lib/i18n";
-import { formatDateTime } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 
 function buildSchema(t: (key: string, values?: Record<string, string | number>) => string) {
   return z.object({
@@ -97,29 +96,30 @@ export function StatusPagesPage() {
     }
   };
 
+  const openCreateDialog = () => {
+    reset({ name: "", slug: "", is_public: false });
+    setDialogOpen(true);
+  };
+  const pages = pagesQuery.data?.items ?? [];
+
   return (
     <div>
-      <PageHeader
-        title={t("statusPages.title")}
-        description={t("statusPages.subtitle")}
-        actions={
-          canWrite ? (
-            <Button
-              onClick={() => {
-                reset({ name: "", slug: "", is_public: false });
-                setDialogOpen(true);
-              }}
-            >
-              <Plus aria-hidden="true" className="h-4 w-4" />
-              {t("statusPages.new")}
-            </Button>
-          ) : null
-        }
-      />
+      <PageHeader title={t("statusPages.title")} description={t("statusPages.subtitle")} />
 
       <Card>
+        <div className="panel-header">
+          <h2 className="text-xs font-semibold text-slate-700">{t("nav.statusPages")}</h2>
+          <div className="flex items-center gap-3">
+            {canWrite ? (
+              <Button size="sm" variant="secondary" onClick={openCreateDialog}>
+                {t("statusPages.new")}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
         {pagesQuery.isLoading ? (
-          <TableSkeleton label={t("common.loading")} />
+          <TableSkeleton label={t("common.loading")} columns={5} />
         ) : pagesQuery.isError ? (
           <div className="p-4">
             <ErrorState
@@ -129,13 +129,15 @@ export function StatusPagesPage() {
               onRetry={() => void pagesQuery.refetch()}
             />
           </div>
-        ) : (pagesQuery.data?.items ?? []).length === 0 ? (
+        ) : pages.length === 0 ? (
           <EmptyState
             title={t("statusPages.empty")}
             description={t("statusPages.emptyHint")}
             action={
               canWrite ? (
-                <Button onClick={() => setDialogOpen(true)}>{t("statusPages.new")}</Button>
+                <Button size="sm" variant="secondary" onClick={openCreateDialog}>
+                  {t("statusPages.new")}
+                </Button>
               ) : null
             }
           />
@@ -147,28 +149,34 @@ export function StatusPagesPage() {
                 <TableHead>{t("statusPages.slug")}</TableHead>
                 <TableHead>{t("common.status")}</TableHead>
                 <TableHead>{t("common.updatedAt")}</TableHead>
-                <TableHead className="text-right">{t("common.actions")}</TableHead>
+                <TableHead className="w-32 text-right">{t("common.actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(pagesQuery.data?.items ?? []).map((page) => (
+              {pages.map((page) => (
                 <TableRow key={page.id}>
                   <TableCell>
                     <Link
                       to={`/status-pages/${page.id}`}
-                      className="font-medium text-slate-900 hover:underline"
+                      className="font-medium text-slate-900 hover:text-sky-700"
                     >
                       {page.name}
                     </Link>
-                    <p className="text-xs text-slate-500">/{page.slug}</p>
                   </TableCell>
-                  <TableCell className="font-mono text-xs">{page.slug}</TableCell>
+                  <TableCell className="font-mono text-xs text-slate-600">{page.slug}</TableCell>
                   <TableCell>
-                    <Badge variant={page.is_public ? "success" : "outline"}>
+                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "size-1.5 rounded-full",
+                          page.is_public ? "bg-emerald-500" : "bg-slate-400",
+                        )}
+                      />
                       {page.is_public ? t("statusPages.public") : t("statusPages.private")}
-                    </Badge>
+                    </span>
                   </TableCell>
-                  <TableCell className="text-xs text-slate-500">
+                  <TableCell className="meta-text">
                     {formatDateTime(page.updated_at, localeTag)}
                   </TableCell>
                   <TableCell>
@@ -178,37 +186,38 @@ export function StatusPagesPage() {
                           href={`/status/${page.slug}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100"
+                          className={buttonVariants({ variant: "ghost", size: "icon" })}
                           aria-label={t("statusPages.viewPublic")}
                         >
-                          <ExternalLink aria-hidden="true" className="h-4 w-4" />
+                          <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
                         </a>
                       ) : null}
                       <Button
                         variant="ghost"
-                        size="sm"
+                        size="icon"
                         aria-label={t("statusPages.copyLink")}
                         onClick={() => void copyLink(page)}
                       >
-                        <Copy aria-hidden="true" className="h-4 w-4" />
+                        <Copy aria-hidden="true" className="h-3.5 w-3.5" />
                       </Button>
                       {canWrite ? (
                         <Link
                           to={`/status-pages/${page.id}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100"
+                          className={buttonVariants({ variant: "ghost", size: "icon" })}
                           aria-label={t("statusPages.openEditor")}
                         >
-                          <Pencil aria-hidden="true" className="h-4 w-4" />
+                          <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
                         </Link>
                       ) : null}
                       {canWrite ? (
                         <Button
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           aria-label={t("common.delete")}
+                          className="hover:text-rose-600"
                           onClick={() => setDeleteTarget(page)}
                         >
-                          <Trash2 aria-hidden="true" className="h-4 w-4 text-rose-600" />
+                          <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                         </Button>
                       ) : null}
                     </div>
@@ -223,7 +232,7 @@ export function StatusPagesPage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent title={t("statusPages.new")}>
           <form
-            className="space-y-4"
+            className="space-y-3"
             onSubmit={handleSubmit((values) => createMutation.mutate(values))}
             noValidate
           >
@@ -249,11 +258,7 @@ export function StatusPagesPage() {
               <FieldError>{errors.slug?.message}</FieldError>
             </div>
             <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-              <input
-                type="checkbox"
-                className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
-                {...register("is_public")}
-              />
+              <input type="checkbox" className="size-4 accent-sky-600" {...register("is_public")} />
               {t("statusPages.isPublic")}
             </label>
             <div className="flex justify-end gap-2">
