@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	sessionCookieName = "statman_session"
+	SessionCookieName = "statman_session"
 	csrfHeaderName    = "X-CSRF-Token"
 	maxBodyBytes      = 1 << 20
 )
@@ -115,7 +115,7 @@ func RequirePermission(required ...string) func(http.Handler) http.Handler {
 }
 
 func authenticateRequest(r *http.Request, service *Service) (*domain.User, *domain.Session, *domain.APIToken, *domain.Role, []string, error) {
-	if cookie, err := r.Cookie(sessionCookieName); err == nil && cookie.Value != "" {
+	if cookie, err := r.Cookie(SessionCookieName); err == nil && cookie.Value != "" {
 		user, session, authErr := service.AuthenticateSession(r.Context(), cookie.Value)
 		if authErr != nil {
 			return nil, nil, nil, nil, nil, authErr
@@ -178,7 +178,7 @@ func handleMe(w http.ResponseWriter, r *http.Request) {
 	role, _ := r.Context().Value(roleContextKey).(*domain.Role)
 	response := map[string]any{"user": user, "role": role, "permissions": permissionsFromContext(r.Context())}
 	if _, ok := SessionFromContext(r.Context()); ok {
-		if cookie, err := r.Cookie(sessionCookieName); err == nil {
+		if cookie, err := r.Cookie(SessionCookieName); err == nil {
 			response["csrf_token"] = csrfTokenForSession(cookie.Value)
 		}
 	}
@@ -246,10 +246,10 @@ func handleRevokeToken(service *Service, w http.ResponseWriter, r *http.Request)
 }
 
 func sessionCookie(value string, expiresAt time.Time, cfg *config.Config) *http.Cookie {
-	return &http.Cookie{Name: sessionCookieName, Value: value, Path: "/", Expires: expiresAt, MaxAge: int(time.Until(expiresAt).Seconds()), HttpOnly: true, Secure: cfg != nil && cfg.CookieSecure, SameSite: http.SameSiteLaxMode}
+	return &http.Cookie{Name: SessionCookieName, Value: value, Path: "/", Expires: expiresAt, MaxAge: int(time.Until(expiresAt).Seconds()), HttpOnly: true, Secure: cfg != nil && cfg.CookieSecure, SameSite: http.SameSiteLaxMode}
 }
 func expiredSessionCookie(cfg *config.Config) *http.Cookie {
-	return &http.Cookie{Name: sessionCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: cfg != nil && cfg.CookieSecure, SameSite: http.SameSiteLaxMode}
+	return &http.Cookie{Name: SessionCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: cfg != nil && cfg.CookieSecure, SameSite: http.SameSiteLaxMode}
 }
 func validCSRF(raw, expectedHash string) bool {
 	return raw != "" && subtle.ConstantTimeCompare([]byte(hashToken(raw)), []byte(expectedHash)) == 1

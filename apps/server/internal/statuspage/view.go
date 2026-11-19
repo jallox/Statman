@@ -47,19 +47,21 @@ type PageView struct {
 	Incidents    []IncidentView          `json:"incidents"`
 	Maintenances []MaintenanceView       `json:"maintenances"`
 
-	Title              string       `json:"-"`
-	Description        string       `json:"-"`
-	LogoURL            string       `json:"-"`
-	PrimaryColor       string       `json:"-"`
-	StatusLabel        string       `json:"-"`
-	StatusClass        string       `json:"-"`
-	UpdatedLabel       string       `json:"-"`
-	UpdatedAtISO       string       `json:"-"`
-	Timezone           string       `json:"-"`
-	PoweredBy          string       `json:"-"`
-	AutoRefreshSeconds int          `json:"-"`
-	ShowUptimeLegend   bool         `json:"-"`
-	Styles             template.CSS `json:"-"`
+	Standalone         []ComponentView `json:"-"`
+	Groups             []ComponentView `json:"-"`
+	Title              string          `json:"-"`
+	Description        string          `json:"-"`
+	LogoURL            string          `json:"-"`
+	PrimaryColor       string          `json:"-"`
+	StatusLabel        string          `json:"-"`
+	StatusClass        string          `json:"-"`
+	UpdatedLabel       string          `json:"-"`
+	UpdatedAtISO       string          `json:"-"`
+	Timezone           string          `json:"-"`
+	PoweredBy          string          `json:"-"`
+	AutoRefreshSeconds int             `json:"-"`
+	ShowUptimeLegend   bool            `json:"-"`
+	Styles             template.CSS    `json:"-"`
 }
 
 type ComponentView struct {
@@ -73,11 +75,16 @@ type ComponentView struct {
 	UptimeDays     *int            `json:"uptime_days"`
 	UptimeHistory  []UptimeDayView `json:"uptime_history"`
 
-	StatusLabel string    `json:"-"`
-	StatusClass string    `json:"-"`
-	UptimeLabel string    `json:"-"`
-	Bars        []BarView `json:"-"`
-	ShowUptime  bool      `json:"-"`
+	DisplayName  string          `json:"-"`
+	IsGroup      bool            `json:"-"`
+	DefaultOpen  bool            `json:"-"`
+	MonitorCount int             `json:"-"`
+	Children     []ComponentView `json:"-"`
+	StatusLabel  string          `json:"-"`
+	StatusClass  string          `json:"-"`
+	UptimeLabel  string          `json:"-"`
+	Bars         []BarView       `json:"-"`
+	ShowUptime   bool            `json:"-"`
 }
 
 type UptimeDayView struct {
@@ -134,6 +141,7 @@ type buildState struct {
 	states        map[uuid.UUID]domain.MonitorState
 	groupMonitors map[uuid.UUID][]domain.Monitor
 	uptime        map[uuid.UUID][]domain.UptimeDay
+	branding      map[string]any
 }
 
 func validSlug(slug string) bool {
@@ -170,6 +178,7 @@ func (b *builder) Build(ctx context.Context, slug string) (*PageView, error) {
 		states:        make(map[uuid.UUID]domain.MonitorState),
 		groupMonitors: make(map[uuid.UUID][]domain.Monitor),
 		uptime:        make(map[uuid.UUID][]domain.UptimeDay),
+		branding:      settings.Branding,
 	}
 
 	views := make([]ComponentView, 0, len(components))
@@ -188,6 +197,7 @@ func (b *builder) Build(ctx context.Context, slug string) (*PageView, error) {
 	}
 
 	global := worstStatus(statuses...)
+	standalone, groups := partitionViews(views)
 	pageView := &PageView{
 		Slug:               page.Slug,
 		Name:               page.Name,
@@ -196,6 +206,8 @@ func (b *builder) Build(ctx context.Context, slug string) (*PageView, error) {
 		Status:             string(global),
 		UpdatedAt:          now,
 		Components:         views,
+		Standalone:         standalone,
+		Groups:             groups,
 		Incidents:          []IncidentView{},
 		Maintenances:       []MaintenanceView{},
 		StatusLabel:        statusLabel(global),
@@ -214,7 +226,9 @@ func (b *builder) buildComponent(ctx context.Context, state *buildState, compone
 	view := ComponentView{
 		ID:            component.ID.String(),
 		Name:          component.Name,
+		DisplayName:   component.Name,
 		Description:   component.Description,
+		DefaultOpen:   true,
 		UptimeHistory: []UptimeDayView{},
 		UptimeLabel:   "No uptime data",
 	}
@@ -228,42 +242,51 @@ func (b *builder) buildComponent(ctx context.Context, state *buildState, compone
 	switch {
 	case component.MonitorID != nil:
 		view.MonitorID = stringPtr(component.MonitorID.String())
-		monitor, err := b.loadMonitor(ctx, state, *component.MonitorID)
+		child, uptime, err := b.buildMonitorView(ctx, state, *component.MonitorID, component.Name, component.Description, component.ShowUptime)
 		if err != nil {
 			return view, err
 		}
-		if monitor != nil {
-			current, err := b.loadState(ctx, state, *component.MonitorID)
-			if err != nil {
-				return view, err
-			}
-			statuses = append(statuses, normalizeStatus(current.Status))
-			uptime, err := b.loadUptime(ctx, state, *component.MonitorID)
-			if err != nil {
-				return view, err
-			}
-			series = append(series, uptime)
+		view.DisplayName = child.DisplayName
+		view.UptimePct = child.UptimePct
+		view.UptimeDays = child.UptimeDays
+		view.UptimeHistory = child.UptimeHistory
+		view.UptimeLabel = child.UptimeLabel
+		view.Bars = child.Bars
+		view.ShowUptime = child.ShowUptime
+		view.Status = child.Status
+		view.StatusLabel = child.StatusLabel
+		view.StatusClass = child.StatusClass
+		if child.Status != "" {
+			statuses = append(statuses, domain.MonitorStatus(child.Status))
 			hasMonitors = true
 		}
+		series = append(series, uptime)
 	case component.MonitorGroupID != nil:
 		view.MonitorGroupID = stringPtr(component.MonitorGroupID.String())
+		view.IsGroup = true
+		view.DefaultOpen = groupDefaultOpen(state.branding, component.ID.String())
 		monitors, err := b.loadGroupMonitors(ctx, state, *component.MonitorGroupID)
 		if err != nil {
 			return view, err
 		}
+		sort.SliceStable(monitors, func(i, j int) bool {
+			if monitors[i].Name != monitors[j].Name {
+				return monitors[i].Name < monitors[j].Name
+			}
+			return monitors[i].ID.String() < monitors[j].ID.String()
+		})
+		view.Children = make([]ComponentView, 0, len(monitors))
 		for i := range monitors {
-			current, err := b.loadState(ctx, state, monitors[i].ID)
+			child, uptime, err := b.buildMonitorView(ctx, state, monitors[i].ID, monitors[i].Name, monitors[i].Description, component.ShowUptime)
 			if err != nil {
 				return view, err
 			}
-			statuses = append(statuses, normalizeStatus(current.Status))
-			uptime, err := b.loadUptime(ctx, state, monitors[i].ID)
-			if err != nil {
-				return view, err
-			}
+			view.Children = append(view.Children, child)
+			statuses = append(statuses, domain.MonitorStatus(child.Status))
 			series = append(series, uptime)
 			hasMonitors = true
 		}
+		view.MonitorCount = len(view.Children)
 	}
 
 	aggregated := combineUptime(series)
@@ -286,6 +309,54 @@ func (b *builder) buildComponent(ctx context.Context, state *buildState, compone
 	view.StatusLabel = statusLabel(componentStatus)
 	view.StatusClass = statusClass(componentStatus)
 	return view, nil
+}
+
+func (b *builder) buildMonitorView(ctx context.Context, state *buildState, id uuid.UUID, fallbackName, description string, showUptime bool) (ComponentView, []domain.UptimeDay, error) {
+	view := ComponentView{
+		ID:            id.String(),
+		Name:          fallbackName,
+		DisplayName:   fallbackName,
+		Description:   description,
+		MonitorID:     stringPtr(id.String()),
+		UptimeHistory: []UptimeDayView{},
+		UptimeLabel:   "No uptime data",
+	}
+
+	monitor, err := b.loadMonitor(ctx, state, id)
+	if err != nil {
+		return view, nil, err
+	}
+	if monitor != nil {
+		view.DisplayName = monitor.Name
+		view.Description = monitor.Description
+		current, err := b.loadState(ctx, state, id)
+		if err != nil {
+			return view, nil, err
+		}
+		status := normalizeStatus(current.Status)
+		view.Status = string(status)
+		view.StatusLabel = statusLabel(status)
+		view.StatusClass = statusClass(status)
+		uptime, err := b.loadUptime(ctx, state, id)
+		if err != nil {
+			return view, nil, err
+		}
+		percentage := uptimePercentage(uptime)
+		days := state.days
+		view.UptimePct = percentage
+		view.UptimeDays = &days
+		view.UptimeHistory = uptimeHistory(uptime)
+		view.UptimeLabel = uptimeSummary(percentage, days)
+		view.Bars = uptimeBars(uptime)
+		view.ShowUptime = state.showUptime && showUptime
+		return view, uptime, nil
+	}
+
+	status := domain.StatusUnknown
+	view.Status = string(status)
+	view.StatusLabel = statusLabel(status)
+	view.StatusClass = statusClass(status)
+	return view, nil, nil
 }
 
 func (b *builder) loadWorkspace(ctx context.Context) *domain.WorkspaceSettings {
@@ -386,6 +457,118 @@ func sortComponents(components []domain.StatusPageComponent) {
 		}
 		return components[i].ID.String() < components[j].ID.String()
 	})
+}
+
+func partitionViews(views []ComponentView) ([]ComponentView, []ComponentView) {
+	standalone := make([]ComponentView, 0, len(views))
+	groups := make([]ComponentView, 0)
+	for _, view := range views {
+		if view.IsGroup {
+			groups = append(groups, view)
+			continue
+		}
+		standalone = append(standalone, view)
+	}
+	return standalone, groups
+}
+
+func groupDefaultOpen(branding map[string]any, componentID string) bool {
+	defaults, ok := branding["status_page_group_defaults"].(map[string]any)
+	if !ok {
+		return true
+	}
+	value, ok := defaults[componentID]
+	if !ok {
+		return true
+	}
+	switch current := value.(type) {
+	case bool:
+		return current
+	case string:
+		normalized := strings.ToLower(strings.TrimSpace(current))
+		return normalized == "open" || normalized == "true" || normalized == "1"
+	case float64:
+		return current != 0
+	default:
+		return true
+	}
+}
+
+func (b *builder) ResolveDefaultSlug(ctx context.Context) (string, error) {
+	settings := b.loadWorkspace(ctx)
+	if slug := brandingString(settings.Branding, "default_status_page_slug"); validSlug(slug) {
+		page, err := b.statusPages.GetBySlug(ctx, slug)
+		if err == nil && page.IsPublic {
+			return page.Slug, nil
+		}
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return "", fmt.Errorf("load default status page %q: %w", slug, err)
+		}
+	}
+
+	if raw := brandingString(settings.Branding, "default_monitor_id"); raw != "" {
+		monitorID, err := uuid.Parse(raw)
+		if err == nil {
+			slug, err := b.findPageForMonitor(ctx, monitorID)
+			if err != nil {
+				return "", err
+			}
+			if slug != "" {
+				return slug, nil
+			}
+		}
+	}
+
+	pages, err := b.statusPages.List(ctx)
+	if err != nil {
+		return "", fmt.Errorf("list status pages: %w", err)
+	}
+	for _, page := range pages {
+		if page.IsPublic {
+			return page.Slug, nil
+		}
+	}
+	return "", domain.ErrNotFound
+}
+
+func (b *builder) findPageForMonitor(ctx context.Context, monitorID uuid.UUID) (string, error) {
+	pages, err := b.statusPages.List(ctx)
+	if err != nil {
+		return "", fmt.Errorf("list status pages for default monitor: %w", err)
+	}
+	sort.SliceStable(pages, func(i, j int) bool {
+		if pages[i].Name != pages[j].Name {
+			return pages[i].Name < pages[j].Name
+		}
+		return pages[i].Slug < pages[j].Slug
+	})
+	for _, page := range pages {
+		if !page.IsPublic {
+			continue
+		}
+		components, err := b.statusPages.ListComponents(ctx, page.ID)
+		if err != nil {
+			return "", fmt.Errorf("list components for default status page %q: %w", page.Slug, err)
+		}
+		for _, component := range components {
+			if component.MonitorID != nil && *component.MonitorID == monitorID {
+				return page.Slug, nil
+			}
+			if component.MonitorGroupID == nil {
+				continue
+			}
+			monitors, err := b.monitors.List(ctx, domain.MonitorFilter{GroupID: component.MonitorGroupID, Limit: maxGroupMonitors})
+			if err != nil {
+				return "", fmt.Errorf("list group monitors for default status page %q: %w", page.Slug, err)
+			}
+			for i := range monitors {
+				if monitors[i].ID == monitorID {
+					return page.Slug, nil
+				}
+			}
+		}
+	}
+	return "", nil
 }
 
 func combineUptime(series [][]domain.UptimeDay) []domain.UptimeDay {

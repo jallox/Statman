@@ -63,8 +63,14 @@ func (f *fakeStatusPages) Delete(context.Context, uuid.UUID) error          { re
 func (f *fakeStatusPages) Get(context.Context, uuid.UUID) (*domain.StatusPage, error) {
 	return nil, errNotImplemented
 }
-func (f *fakeStatusPages) List(context.Context) ([]domain.StatusPage, error) {
-	return nil, errNotImplemented
+func (f *fakeStatusPages) List(_ context.Context) ([]domain.StatusPage, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	pages := make([]domain.StatusPage, 0, len(f.pages))
+	for _, page := range f.pages {
+		pages = append(pages, *page)
+	}
+	return pages, nil
 }
 func (f *fakeStatusPages) CreateComponent(context.Context, *domain.StatusPageComponent) error {
 	return errNotImplemented

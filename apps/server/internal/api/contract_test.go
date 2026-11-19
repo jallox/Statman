@@ -64,6 +64,9 @@ func TestRouterCoversOpenAPIContract(t *testing.T) {
 		if strings.Contains(route, " /status/") || strings.Contains(route, " /api/public/status-pages/") {
 			continue
 		}
+		if strings.HasSuffix(route, " /status") || strings.HasSuffix(route, " /status.json") || route == "GET /" {
+			continue
+		}
 		t.Errorf("registered route is missing from the contract: %s", route)
 	}
 }

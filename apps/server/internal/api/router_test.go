@@ -1,11 +1,14 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"statman/apps/server/internal/domain"
 )
 
 func TestProtectedRoutesRequireAuthentication(t *testing.T) {
@@ -107,4 +110,41 @@ func TestSPAFallbackAndPublicStatusMount(t *testing.T) {
 
 	recorder = env.doRequest(t, handler, http.MethodGet, "/api/public/status-pages/missing", nil, "", "")
 	requireStatus(t, recorder, http.StatusNotFound)
+}
+
+func TestRootServesDefaultStatusPageWhenUnauthenticated(t *testing.T) {
+	env := newTestEnv(t)
+	env.webFS = fstest.MapFS{
+		"index.html": &fstest.MapFile{Data: []byte("<html>dashboard</html>")},
+	}
+	page := &domain.StatusPage{
+		Name:     "Acme Status",
+		Slug:     "acme",
+		IsPublic: true,
+		Config: domain.StatusPageConfig{
+			Title:        "Acme Status",
+			Description:  "Live status of Acme services.",
+			PrimaryColor: "#2563eb",
+			ShowUptime:   true,
+			UptimeDays:   7,
+		},
+	}
+	if err := env.statusPages.Create(context.Background(), page); err != nil {
+		t.Fatalf("create status page: %v", err)
+	}
+	env.workspace.settings.Branding["default_status_page_slug"] = "acme"
+	handler := env.router(t)
+
+	recorder := env.doRequest(t, handler, http.MethodGet, "/", nil, "", "")
+	requireStatus(t, recorder, http.StatusOK)
+	if !strings.Contains(recorder.Body.String(), "Acme Status") {
+		t.Fatalf("expected default status page, got %q", recorder.Body.String())
+	}
+
+	ownerToken, _ := env.login(t, "owner@example.com")
+	recorder = env.doRequest(t, handler, http.MethodGet, "/", nil, ownerToken, "")
+	requireStatus(t, recorder, http.StatusOK)
+	if !strings.Contains(recorder.Body.String(), "dashboard") {
+		t.Fatalf("expected dashboard for authenticated root, got %q", recorder.Body.String())
+	}
 }

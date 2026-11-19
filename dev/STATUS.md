@@ -38,7 +38,22 @@ Formato:
 - Decisión del master: pending | approved | rejected
 ```
 
-_(vacío)_
+### 2026-11-19 master — status page groups, default page and visual system
+- Qué:
+  - Render monitor groups as collapsible cards on public status pages, with per-component default open/closed state, standalone monitors before groups, and monitor cards ordered as uptime bar → info → name.
+  - Add public `/status` and `/status.json` aliases resolved from workspace branding (`default_status_page_slug`, then `default_monitor_id`, then first public page). Unauthenticated `/` serves the same default status page; authenticated `/` keeps serving the React dashboard.
+  - Store group collapse defaults in `workspace_settings.branding` under `status_page_group_defaults` keyed by status page component ID.
+  - Apply the Digital Brutalism visual system to public status page SSR templates and CSS.
+- Por qué:
+  - The requested behavior is presentation/configuration only and needs no schema migration.
+  - The existing branding JSONB and status page component/group fields already provide the required persistence and relationships.
+- Impacto:
+  - Expands write scope beyond `internal/statuspage/**` to `internal/api/router.go` for the unauthenticated root alias and to `apps/web/src/features/status-pages/**` for admin controls.
+  - Adds public HTML routes without changing the OpenAPI document, database schema, or environment variable names.
+  - Public JSON keeps its existing flat component shape; group member cards are rendered in HTML only.
+- Alternativa:
+  - Add typed OpenAPI fields and a DB column for default open/closed and default monitor; rejected to avoid unnecessary contract churn for presentation preferences.
+- Decisión del master: approved (user requested this feature explicitly in this session).
 
 ## 3. Decisiones registradas
 
@@ -67,6 +82,34 @@ Añade una entrada al terminar tu tarea:
 - Handoff:
 - Riesgos / deuda:
 ```
+
+### 2026-11-19 master — done
+- Entregado:
+  - Status pages públicas con monitores standalone antes de grupos, grupos colapsables con default open/closed por componente y tarjetas ordenadas como uptime → info → nombre.
+  - `/status`, `/status.json` y `/` sin sesión resueltos desde branding; `/` con sesión válida mantiene el dashboard React.
+  - Controles de administración para monitor por defecto y estado inicial de grupos, con textos EN/ES.
+  - Sistema visual Digital Brutalism aplicado a templates y CSS embebidos de status page.
+  - Tests golden regenerados, tests de agrupación/default/root y ajuste del contract test para rutas SSR públicas.
+- Comandos ejecutados:
+  - `gofmt -w` en archivos Go modificados → OK.
+  - `$env:UPDATE_GOLDEN="1"; go test ./apps/server/internal/statuspage/...; Remove-Item Env:UPDATE_GOLDEN` → OK.
+  - `go test ./apps/server/internal/statuspage/... ./apps/server/internal/api/...` → OK.
+  - `go build ./...`, `go test ./...`, `go vet ./...` → OK.
+  - `pnpm --dir apps/web build` → OK.
+  - `pnpm --dir apps/web test` → 11/11 OK.
+  - `pnpm --dir apps/web lint` → 0 errores, 5 warnings preexistentes de `react-refresh/only-export-components`.
+  - `pnpm --dir tests/e2e test` con `.env` inyectado, `STATMAN_E2E_STATUS_SLUG=demo` y credenciales de seed → 5 passed, 1 skipped (viewer).
+- Decisiones dentro del scope:
+  - La configuración nueva vive en `workspace_settings.branding`; no hay cambios en OpenAPI, DB ni variables de entorno.
+  - `default_status_page_slug` tiene prioridad sobre `default_monitor_id`; si no hay match se usa la primera página pública.
+  - La API pública JSON mantiene su forma plana; los hijos de grupos solo existen en HTML.
+  - El contrato OpenAPI no incluye las rutas SSR públicas; el test de contrato las excluye explícitamente.
+- Handoff:
+  - `qa`: los e2e existentes siguen cubriendo `/status/{slug}` y JSON; añadir cobertura e2e de `/status` y `/` no autenticado cuando se necesite.
+  - `statuspage`: incidencias y mantenimientos continúan vacíos por falta de puerto de dominio.
+- Riesgos / deuda:
+  - `status_page_group_defaults` se gestiona por ID de componente; borrar un componente deja una clave huérfana inofensiva en branding.
+  - La resolución por `default_monitor_id` depende de `MonitorRepository.List` con filtro `GroupID`.
 
 ### 2026-11-12 backend-core — done
 - Entregado:

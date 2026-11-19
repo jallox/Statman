@@ -405,3 +405,113 @@ func TestNewHandlerValidatesDependencies(t *testing.T) {
 	_, err := NewHandler(Deps{})
 	require.Error(t, err)
 }
+
+func addGroupFixtureData(f *fixture, groupComponentID uuid.UUID) (uuid.UUID, uuid.UUID) {
+	coreID := uuid.MustParse("55555555-5555-5555-5555-555555555555")
+	webhookID := uuid.MustParse("66666666-6666-6666-6666-666666666666")
+	f.monitors.monitors[coreID] = &domain.Monitor{ID: coreID, Name: "Core API", GroupID: &groupID, Enabled: true}
+	f.monitors.monitors[webhookID] = &domain.Monitor{ID: webhookID, Name: "Webhooks", GroupID: &groupID, Enabled: true}
+	f.states.states[coreID] = &domain.MonitorState{MonitorID: coreID, Status: domain.StatusUp}
+	f.states.states[webhookID] = &domain.MonitorState{MonitorID: webhookID, Status: domain.StatusUp}
+	f.results.uptime[coreID] = f.results.uptime[monitorID]
+	f.results.uptime[webhookID] = f.results.uptime[monitorID]
+	f.pages.components[pageID] = []domain.StatusPageComponent{
+		{
+			ID:           uuid.MustParse("33333333-3333-3333-3333-333333333333"),
+			StatusPageID: pageID,
+			Name:         "Standalone API",
+			MonitorID:    &monitorID,
+			SortOrder:    5,
+			ShowUptime:   true,
+		},
+		{
+			ID:             groupComponentID,
+			StatusPageID:   pageID,
+			Name:           "Payments",
+			MonitorGroupID: &groupID,
+			SortOrder:      0,
+			ShowUptime:     true,
+		},
+	}
+	return coreID, webhookID
+}
+
+func TestGroupedComponentsRenderAsCollapsibleCards(t *testing.T) {
+	tests := []struct {
+		name         string
+		defaultState string
+		wantOpen     bool
+	}{
+		{name: "open by default", defaultState: "open", wantOpen: true},
+		{name: "closed by default", defaultState: "closed", wantOpen: false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			f := newFixture(t)
+			groupComponentID := uuid.MustParse("44444444-4444-4444-4444-444444444444")
+			addGroupFixtureData(f, groupComponentID)
+			f.workspace.settings.Branding["status_page_group_defaults"] = map[string]any{
+				groupComponentID.String(): test.defaultState,
+			}
+
+			recorder := request(t, f.handler, http.MethodGet, "/status/acme", nil)
+			require.Equal(t, http.StatusOK, recorder.Code)
+			body := recorder.Body.String()
+
+			standaloneAt := strings.Index(body, `<h3 class="monitor-name">API</h3>`)
+			groupAt := strings.Index(body, `<summary class="group-summary">`)
+			require.NotEqual(t, -1, standaloneAt)
+			require.NotEqual(t, -1, groupAt)
+			assert.Less(t, standaloneAt, groupAt)
+
+			if test.wantOpen {
+				assert.Contains(t, body, `<details class="group-card status-card status-up" open>`)
+			} else {
+				assert.Contains(t, body, `<details class="group-card status-card status-up">`)
+			}
+			assert.Contains(t, body, `<span class="group-name">Payments</span>`)
+			assert.Contains(t, body, `<h3 class="monitor-name">Core API</h3>`)
+			assert.Contains(t, body, `<h3 class="monitor-name">Webhooks</h3>`)
+
+			barsAt := strings.Index(body, `<div class="uptime-bars" role="group" aria-label="Uptime for API">`)
+			infoAt := strings.Index(body, `<div class="monitor-info">`)
+			nameAt := strings.Index(body, `<h3 class="monitor-name">API</h3>`)
+			require.NotEqual(t, -1, barsAt)
+			require.NotEqual(t, -1, infoAt)
+			assert.Less(t, barsAt, infoAt)
+			assert.Less(t, infoAt, nameAt)
+		})
+	}
+}
+
+func TestDefaultStatusPageResolution(t *testing.T) {
+	t.Run("explicit slug", func(t *testing.T) {
+		f := newFixture(t)
+		f.workspace.settings.Branding["default_status_page_slug"] = "acme"
+		recorder := request(t, f.handler, http.MethodGet, "/status", nil)
+		require.Equal(t, http.StatusOK, recorder.Code)
+		assert.Contains(t, recorder.Body.String(), "Acme Status")
+	})
+
+	t.Run("monitor inside a group", func(t *testing.T) {
+		f := newFixture(t)
+		groupComponentID := uuid.MustParse("44444444-4444-4444-4444-444444444444")
+		coreID, _ := addGroupFixtureData(f, groupComponentID)
+		f.workspace.settings.Branding["default_monitor_id"] = coreID.String()
+		recorder := request(t, f.handler, http.MethodGet, "/status.json", nil)
+		require.Equal(t, http.StatusOK, recorder.Code)
+		var payload struct {
+			Slug string `json:"slug"`
+		}
+		require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &payload))
+		assert.Equal(t, "acme", payload.Slug)
+	})
+
+	t.Run("missing monitor falls back to first public page", func(t *testing.T) {
+		f := newFixture(t)
+		f.workspace.settings.Branding["default_monitor_id"] = uuid.NewString()
+		recorder := request(t, f.handler, http.MethodGet, "/status", nil)
+		require.Equal(t, http.StatusOK, recorder.Code)
+		assert.Contains(t, recorder.Body.String(), "Acme Status")
+	})
+}

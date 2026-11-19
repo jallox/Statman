@@ -117,6 +117,8 @@ func NewHandler(deps Deps) (http.Handler, error) {
 	}
 
 	router := chi.NewRouter()
+	router.Get("/status.json", handler.serveDefaultJSON)
+	router.Get("/status", handler.serveDefaultHTML)
 	router.Get("/status/{slug}.json", handler.serveJSON)
 	router.Get("/status/{slug}", handler.serveHTML)
 	router.Get("/api/public/status-pages/{slug}", handler.serveJSON)
@@ -128,6 +130,8 @@ func NewHandler(deps Deps) (http.Handler, error) {
 
 // Mount registers the public status routes on a chi router without rewriting the request path.
 func Mount(router chi.Router, handler http.Handler) {
+	router.Handle("/status", handler)
+	router.Handle("/status.json", handler)
 	router.Handle("/status/{slug}", handler)
 	router.Handle("/status/{slug}.json", handler)
 	router.Handle("/api/public/status-pages/{slug}", handler)
@@ -160,6 +164,34 @@ func (h *Handler) serveHTML(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	h.writeHTML(w, r, page)
+}
+
+func (h *Handler) serveDefaultHTML(w http.ResponseWriter, r *http.Request) {
+	page, ok := h.resolveDefault(w, r)
+	if !ok {
+		return
+	}
+	h.writeHTML(w, r, page)
+}
+
+func (h *Handler) serveJSON(w http.ResponseWriter, r *http.Request) {
+	page, ok := h.resolve(w, r)
+	if !ok {
+		return
+	}
+	h.writeJSON(w, http.StatusOK, successCacheControl, page)
+}
+
+func (h *Handler) serveDefaultJSON(w http.ResponseWriter, r *http.Request) {
+	page, ok := h.resolveDefault(w, r)
+	if !ok {
+		return
+	}
+	h.writeJSON(w, http.StatusOK, successCacheControl, page)
+}
+
+func (h *Handler) writeHTML(w http.ResponseWriter, r *http.Request, page *PageView) {
 	body, err := h.templates.renderStatus(page)
 	if err != nil {
 		h.writeInternalError(w, r, err)
@@ -171,14 +203,6 @@ func (h *Handler) serveHTML(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-func (h *Handler) serveJSON(w http.ResponseWriter, r *http.Request) {
-	page, ok := h.resolve(w, r)
-	if !ok {
-		return
-	}
-	h.writeJSON(w, http.StatusOK, successCacheControl, page)
-}
-
 func (h *Handler) resolve(w http.ResponseWriter, r *http.Request) (*PageView, bool) {
 	slug := chi.URLParam(r, "slug")
 	if !validSlug(slug) {
@@ -186,6 +210,28 @@ func (h *Handler) resolve(w http.ResponseWriter, r *http.Request) (*PageView, bo
 		return nil, false
 	}
 
+	page, err := h.pageView(r.Context(), slug)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			h.writeNotFound(w, r)
+			return nil, false
+		}
+		h.writeInternalError(w, r, err)
+		return nil, false
+	}
+	return page, true
+}
+
+func (h *Handler) resolveDefault(w http.ResponseWriter, r *http.Request) (*PageView, bool) {
+	slug, err := h.builder.ResolveDefaultSlug(r.Context())
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			h.writeNotFound(w, r)
+			return nil, false
+		}
+		h.writeInternalError(w, r, err)
+		return nil, false
+	}
 	page, err := h.pageView(r.Context(), slug)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {

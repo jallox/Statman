@@ -159,6 +159,7 @@ func (s *server) routes() http.Handler {
 		router.Method(http.MethodGet, "/metrics", s.deps.Metrics)
 	}
 	statuspage.Mount(router, s.statusPage)
+	router.Get("/", s.serveRoot)
 	router.Mount("/api/v1/auth", auth.NewHandler(s.deps.Auth, s.deps.Config))
 
 	protected := chi.NewRouter()
@@ -223,6 +224,23 @@ func (s *server) apiNotFound(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) apiMethodNotAllowed(w http.ResponseWriter, r *http.Request) {
 	WriteProblemStatus(w, r, http.StatusMethodNotAllowed, "Method not allowed", "")
+}
+
+func (s *server) serveRoot(w http.ResponseWriter, r *http.Request) {
+	if cookie, err := r.Cookie(auth.SessionCookieName); err == nil && cookie.Value != "" {
+		if _, _, err := s.deps.Auth.AuthenticateSession(r.Context(), cookie.Value); err == nil {
+			s.serveSPA(w, r)
+			return
+		}
+	}
+	if !acceptsHTML(r) {
+		s.serveSPA(w, r)
+		return
+	}
+	clone := r.Clone(r.Context())
+	clone.URL.Path = "/status"
+	clone.URL.RawPath = ""
+	s.statusPage.ServeHTTP(w, clone)
 }
 
 func (s *server) serveSPA(w http.ResponseWriter, r *http.Request) {

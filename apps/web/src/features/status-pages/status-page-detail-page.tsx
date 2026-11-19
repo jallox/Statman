@@ -41,6 +41,7 @@ function buildPageSchema(t: (key: string, values?: Record<string, string | numbe
       .int(t("validation.integer"))
       .min(1, t("validation.min", { min: 1 }))
       .max(365, t("validation.max", { max: 365 })),
+    default_monitor_id: z.string(),
   });
 }
 
@@ -58,6 +59,7 @@ function buildComponentSchema(t: (key: string, values?: Record<string, string | 
     monitor_group_id: z.string(),
     sort_order: z.coerce.number({ invalid_type_error: t("validation.integer") }).int(),
     show_uptime: z.boolean(),
+    default_open: z.enum(["open", "closed"]),
   });
 }
 
@@ -92,6 +94,20 @@ export function StatusPageDetailPage() {
     queryKey: ["monitor-groups"],
     queryFn: () => api.groups.list(),
   });
+  const settingsQuery = useQuery({
+    queryKey: ["settings"],
+    queryFn: () => api.settings.get(),
+  });
+
+  const brandingMutation = useMutation({
+    mutationFn: (branding: Record<string, unknown>) => api.settings.update({ branding }),
+    onSuccess: (settings) => {
+      queryClient.setQueryData(["settings"], settings);
+    },
+    onError: (error) => {
+      toast.error(error instanceof ApiError ? error.title : t("common.error"), error instanceof ApiError ? error.detail : undefined);
+    },
+  });
 
   const pageSchema = useMemo(() => buildPageSchema(t), [t]);
   const componentSchema = useMemo(() => buildComponentSchema(t), [t]);
@@ -108,6 +124,7 @@ export function StatusPageDetailPage() {
       primary_color: "#2563eb",
       show_uptime: true,
       uptime_days: 90,
+      default_monitor_id: "",
     },
   });
 
@@ -120,6 +137,7 @@ export function StatusPageDetailPage() {
       monitor_group_id: "",
       sort_order: 0,
       show_uptime: true,
+      default_open: "open",
     },
   });
 
@@ -127,12 +145,12 @@ export function StatusPageDetailPage() {
   useEffect(() => {
     const page = pageQuery.data;
     if (!page) return;
-    resetPageForm(toFormValues(page));
-  }, [pageQuery.data, resetPageForm]);
+    resetPageForm(toFormValues(page, settingsQuery.data?.branding));
+  }, [pageQuery.data, settingsQuery.data, resetPageForm]);
 
   const saveMutation = useMutation({
-    mutationFn: (values: PageValues) =>
-      api.statusPages.update(id, {
+    mutationFn: async (values: PageValues) => {
+      const updated = await api.statusPages.update(id, {
         name: values.name,
         slug: values.slug,
         is_public: values.is_public,
@@ -144,7 +162,16 @@ export function StatusPageDetailPage() {
           show_uptime: values.show_uptime,
           uptime_days: values.uptime_days,
         },
-      }),
+      });
+      const current = settingsQuery.data ?? (await api.settings.get());
+      const previous = brandingDefaultMonitor(current.branding, updated.slug);
+      if (values.default_monitor_id !== previous) {
+        const branding = withBrandingDefaultMonitor(current.branding, updated.slug, values.default_monitor_id);
+        const settings = await api.settings.update({ branding });
+        queryClient.setQueryData(["settings"], settings);
+      }
+      return updated;
+    },
     onSuccess: (page) => {
       toast.success(t("statusPages.saved"));
       queryClient.setQueryData(["status-pages", id], page);
@@ -156,15 +183,23 @@ export function StatusPageDetailPage() {
   });
 
   const createComponentMutation = useMutation({
-    mutationFn: (values: ComponentValues) =>
-      api.statusPages.createComponent(id, {
+    mutationFn: async (values: ComponentValues) => {
+      const component = await api.statusPages.createComponent(id, {
         name: values.name,
         description: values.description,
         monitor_id: values.monitor_id || null,
         monitor_group_id: values.monitor_group_id || null,
         sort_order: values.sort_order,
         show_uptime: values.show_uptime,
-      }),
+      });
+      if (values.monitor_group_id) {
+        const current = settingsQuery.data ?? (await api.settings.get());
+        const branding = withBrandingGroupDefault(current.branding, component.id, values.default_open);
+        const settings = await api.settings.update({ branding });
+        queryClient.setQueryData(["settings"], settings);
+      }
+      return component;
+    },
     onSuccess: () => {
       toast.success(t("statusPages.componentCreated"));
       setComponentOpen(false);
@@ -212,9 +247,22 @@ export function StatusPageDetailPage() {
   if (!page) return null;
 
   const componentErrors = componentForm.formState.errors;
+  const selectedGroupID = componentForm.watch("monitor_group_id");
   const monitorNames = new Map((monitorsQuery.data?.items ?? []).map((monitor) => [monitor.id, monitor.name]));
   const groupNames = new Map((groupsQuery.data?.items ?? []).map((group) => [group.id, group.name]));
   const components = componentsQuery.data?.items ?? [];
+  const monitors = monitorsQuery.data?.items ?? [];
+  const eligibleMonitorIDs = new Set<string>();
+  for (const component of components) {
+    if (component.monitor_id) eligibleMonitorIDs.add(component.monitor_id);
+    if (component.monitor_group_id) {
+      for (const monitor of monitors) {
+        if (monitor.group_id === component.monitor_group_id) eligibleMonitorIDs.add(monitor.id);
+      }
+    }
+  }
+  const eligibleMonitors = monitors.filter((monitor) => eligibleMonitorIDs.has(monitor.id));
+  const branding = settingsQuery.data?.branding ?? {};
 
   return (
     <div>
@@ -340,6 +388,24 @@ export function StatusPageDetailPage() {
                   />
                   {t("statusPages.showUptime")}
                 </label>
+
+                <div className="mt-4 border-t border-slate-100 pt-4">
+                  <Label htmlFor="page-default-monitor">{t("statusPages.defaultMonitor")}</Label>
+                  <Select
+                    id="page-default-monitor"
+                    className="mt-1"
+                    disabled={!canWrite}
+                    {...pageForm.register("default_monitor_id")}
+                  >
+                    <option value="">{t("statusPages.noDefaultMonitor")}</option>
+                    {eligibleMonitors.map((monitor) => (
+                      <option key={monitor.id} value={monitor.id}>
+                        {monitor.name}
+                      </option>
+                    ))}
+                  </Select>
+                  <FieldHint>{t("statusPages.defaultMonitorHint")}</FieldHint>
+                </div>
               </div>
 
               <div className="flex justify-end">
@@ -399,6 +465,26 @@ export function StatusPageDetailPage() {
                       <Badge variant="outline">#{component.sort_order}</Badge>
                       {component.show_uptime ? (
                         <Badge variant="info">{t("statusPages.showUptimeShort")}</Badge>
+                      ) : null}
+                      {component.monitor_group_id ? (
+                        <Select
+                          aria-label={t("statusPages.groupDefault")}
+                          className="h-7 w-24 text-xs"
+                          disabled={!canWrite || brandingMutation.isPending}
+                          value={brandingGroupDefault(branding, component.id)}
+                          onChange={(event) =>
+                            brandingMutation.mutate(
+                              withBrandingGroupDefault(
+                                branding,
+                                component.id,
+                                event.target.value as "open" | "closed",
+                              ),
+                            )
+                          }
+                        >
+                          <option value="open">{t("statusPages.groupOpen")}</option>
+                          <option value="closed">{t("statusPages.groupClosed")}</option>
+                        </Select>
                       ) : null}
                     </div>
                   </div>
@@ -471,14 +557,27 @@ export function StatusPageDetailPage() {
                 {...componentForm.register("monitor_group_id")}
               >
                 <option value="">{t("common.none")}</option>
-                {(groupsQuery.data?.items ?? []).map((group) => (
-                  <option key={group.id} value={group.id}>
-                    {group.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
+                  {(groupsQuery.data?.items ?? []).map((group) => (
+                    <option key={group.id} value={group.id}>
+                      {group.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              {selectedGroupID ? (
+                <div>
+                  <Label htmlFor="component-default-open">{t("statusPages.groupDefault")}</Label>
+                  <Select
+                    id="component-default-open"
+                    className="mt-1"
+                    {...componentForm.register("default_open")}
+                  >
+                    <option value="open">{t("statusPages.groupOpen")}</option>
+                    <option value="closed">{t("statusPages.groupClosed")}</option>
+                  </Select>
+                </div>
+              ) : null}
+              <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="component-sort">{t("groups.sortOrder")}</Label>
                 <Input
@@ -529,7 +628,7 @@ export function StatusPageDetailPage() {
   );
 }
 
-function toFormValues(page: StatusPage): PageValues {
+function toFormValues(page: StatusPage, branding?: Record<string, unknown>): PageValues {
   return {
     name: page.name,
     slug: page.slug,
@@ -540,5 +639,49 @@ function toFormValues(page: StatusPage): PageValues {
     primary_color: page.config.primary_color,
     show_uptime: page.config.show_uptime,
     uptime_days: page.config.uptime_days,
+    default_monitor_id: brandingDefaultMonitor(branding, page.slug),
   };
+}
+
+function brandingDefaultMonitor(branding: Record<string, unknown> | undefined, slug: string): string {
+  if (!branding || branding.default_status_page_slug !== slug) return "";
+  return typeof branding.default_monitor_id === "string" ? branding.default_monitor_id : "";
+}
+
+function withBrandingDefaultMonitor(
+  branding: Record<string, unknown>,
+  slug: string,
+  monitorID: string,
+): Record<string, unknown> {
+  const next = { ...branding };
+  if (!monitorID) {
+    delete next.default_monitor_id;
+    if (next.default_status_page_slug === slug) delete next.default_status_page_slug;
+    return next;
+  }
+  next.default_monitor_id = monitorID;
+  next.default_status_page_slug = slug;
+  return next;
+}
+
+function brandingGroupDefault(
+  branding: Record<string, unknown> | undefined,
+  componentID: string,
+): "open" | "closed" {
+  const defaults = branding?.status_page_group_defaults;
+  if (!defaults || typeof defaults !== "object") return "open";
+  const value = (defaults as Record<string, unknown>)[componentID];
+  return value === "closed" || value === false ? "closed" : "open";
+}
+
+function withBrandingGroupDefault(
+  branding: Record<string, unknown>,
+  componentID: string,
+  state: "open" | "closed",
+): Record<string, unknown> {
+  const defaults = branding.status_page_group_defaults;
+  const nextDefaults =
+    defaults && typeof defaults === "object" ? { ...(defaults as Record<string, unknown>) } : {};
+  nextDefaults[componentID] = state;
+  return { ...branding, status_page_group_defaults: nextDefaults };
 }

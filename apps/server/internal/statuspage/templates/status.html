@@ -8,48 +8,19 @@
 </section>
 
 <section class="components" aria-labelledby="components-heading">
+<div class="section-heading">
 <h2 id="components-heading" class="section-title">Components</h2>
-{{if .Components}}
-<div class="table-wrap">
-<table class="components-table">
-<caption class="sr-only">Component status and recent uptime</caption>
-<thead>
-<tr>
-<th scope="col">Component</th>
-<th scope="col">Status</th>
-<th scope="col">Uptime</th>
-</tr>
-</thead>
-<tbody>
-{{range .Components}}
-<tr>
-<th scope="row" class="component-name">
-<span class="component-title">{{.Name}}</span>
-{{if .Description}}<span class="component-description">{{.Description}}</span>{{end}}
-</th>
-<td class="component-status">
-<span class="badge status-{{.StatusClass}}">
-<span class="status-dot" aria-hidden="true"></span>
-<span class="status-text">{{.StatusLabel}}</span>
-</span>
-</td>
-<td class="component-uptime">
-{{if .ShowUptime}}
-<div class="uptime">
-<div class="uptime-bars" role="group" aria-label="Uptime for {{.Name}}">
-{{range .Bars}}<span class="uptime-bar {{.Class}}" role="img" aria-label="{{.Label}}" title="{{.Title}}"></span>{{end}}
+<span class="section-meta">{{len .Standalone}} standalone / {{len .Groups}} groups</span>
 </div>
-<p class="uptime-summary">{{.UptimeLabel}}</p>
+
+<div class="standalone-list">
+{{range .Standalone}}{{template "monitorCard" .}}{{end}}
 </div>
-{{else}}
-<span class="muted">Not shown</span>
-{{end}}
-</td>
-</tr>
-{{end}}
-</tbody>
-</table>
+
+<div class="group-list">
+{{range .Groups}}{{template "groupCard" .}}{{end}}
 </div>
+
 {{if .ShowUptimeLegend}}
 <p class="legend" aria-label="Uptime chart legend">
 <span class="legend-item"><span class="legend-swatch is-up" aria-hidden="true"></span>Up</span>
@@ -58,41 +29,57 @@
 <span class="legend-item"><span class="legend-swatch is-no-data" aria-hidden="true"></span>No data</span>
 </p>
 {{end}}
-{{else}}
-<p class="empty">No components are configured for this status page.</p>
-{{end}}
 </section>
 
 <section class="incidents" aria-labelledby="incidents-heading">
 <h2 id="incidents-heading" class="section-title">Active incidents</h2>
-{{if .Incidents}}
-<ul class="event-list">
-{{range .Incidents}}
-<li class="event">
-<span class="event-title">{{.Title}}</span>
-<span class="event-meta">{{.Status}} &middot; {{.Severity}}</span>
-</li>
-{{end}}
-</ul>
-{{else}}
+
 <p class="empty">No active incidents.</p>
-{{end}}
+
 </section>
 
 <section class="maintenances" aria-labelledby="maintenances-heading">
 <h2 id="maintenances-heading" class="section-title">Scheduled maintenance</h2>
-{{if .Maintenances}}
-<ul class="event-list">
-{{range .Maintenances}}
-<li class="event">
-<span class="event-title">{{.Title}}</span>
-<span class="event-meta">{{.Status}}</span>
-{{if .Description}}<span class="event-description">{{.Description}}</span>{{end}}
-</li>
-{{end}}
-</ul>
-{{else}}
+
 <p class="empty">No scheduled maintenance.</p>
-{{end}}
+
 </section>
+{{end}}
+
+{{define "monitorCard"}}
+<article class="monitor-card status-card status-{{.StatusClass}}">
+{{if .ShowUptime}}
+<div class="uptime-bars" role="group" aria-label="Uptime for {{.DisplayName}}">
+{{range .Bars}}<span class="uptime-bar {{.Class}}" role="img" aria-label="{{.Label}}" title="{{.Title}}"></span>{{end}}
+</div>
+{{end}}
+<div class="monitor-info">
+<span class="badge status-{{.StatusClass}}">
+<span class="status-dot" aria-hidden="true"></span>
+<span class="status-text">{{.StatusLabel}}</span>
+</span>
+{{if .ShowUptime}}<p class="uptime-summary">{{.UptimeLabel}}</p>{{end}}
+{{if .Description}}<p class="monitor-description">{{.Description}}</p>{{end}}
+</div>
+<h3 class="monitor-name">{{.DisplayName}}</h3>
+</article>
+{{end}}
+
+{{define "groupCard"}}
+<details class="group-card status-card status-{{.StatusClass}}"{{if .DefaultOpen}} open{{end}}>
+<summary class="group-summary">
+<span class="group-chevron" aria-hidden="true"></span>
+<span class="group-heading">
+<span class="group-name">{{.DisplayName}}</span>
+<span class="group-count">{{.MonitorCount}} monitors</span>
+</span>
+<span class="badge status-{{.StatusClass}}">
+<span class="status-dot" aria-hidden="true"></span>
+<span class="status-text">{{.StatusLabel}}</span>
+</span>
+</summary>
+<div class="group-body">
+{{range .Children}}{{template "monitorCard" .}}{{end}}
+</div>
+</details>
 {{end}}
