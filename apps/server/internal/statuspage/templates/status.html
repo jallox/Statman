@@ -7,17 +7,14 @@
 </p>
 </section>
 
-<section class="components" aria-labelledby="components-heading">
+<section class="services" aria-labelledby="services-heading">
 <div class="section-heading">
-<h2 id="components-heading" class="section-title">Components</h2>
+<h2 id="services-heading" class="section-title">Services</h2>
 <span class="section-meta">{{len .Standalone}} standalone / {{len .Groups}} groups</span>
 </div>
 
-<div class="standalone-list">
+<div class="service-list">
 {{range .Standalone}}{{template "monitorCard" .}}{{end}}
-</div>
-
-<div class="group-list">
 {{range .Groups}}{{template "groupCard" .}}{{end}}
 </div>
 
@@ -49,7 +46,7 @@
 {{define "monitorCard"}}
 <article class="monitor-card status-card status-{{.StatusClass}}">
 {{if .ShowUptime}}
-<div class="uptime-bars" role="group" aria-label="Uptime for {{.DisplayName}}">
+<div class="uptime-bars" role="group" aria-label="Uptime history for {{.DisplayName}}">
 {{range .Bars}}<span class="uptime-bar {{.Class}}" role="img" aria-label="{{.Label}}" title="{{.Title}}"></span>{{end}}
 </div>
 {{end}}
@@ -59,7 +56,20 @@
 <span class="status-text">{{.StatusLabel}}</span>
 </span>
 {{if .ShowUptime}}<p class="uptime-summary">{{.UptimeLabel}}</p>{{end}}
+{{if .PingLabel}}<p class="ping-summary">{{.PingLabel}}</p>{{end}}
 {{if .Description}}<p class="monitor-description">{{.Description}}</p>{{end}}
+{{if .Resource.HasData}}
+<div class="metric-list" aria-label="Resource metrics for {{.DisplayName}}">
+<span class="metric"><span class="metric-label">CPU 15m AVG</span><span class="metric-value">{{.Resource.CPU15mLabel}}</span></span>
+<span class="metric"><span class="metric-label">RAM 15m AVG</span><span class="metric-value">{{.Resource.RAM15mLabel}}</span></span>
+<span class="metric"><span class="metric-label">Disk 15m AVG</span><span class="metric-value">{{.Resource.Disk15mLabel}}</span></span>
+<span class="metric"><span class="metric-label">Bandwidth</span><span class="metric-value">{{.Resource.BandwidthLabel}}</span></span>
+{{if .Resource.IsNode}}
+<span class="metric"><span class="metric-label">CPU 30m AVG</span><span class="metric-value">{{.Resource.CPU30mLabel}}</span></span>
+<span class="metric"><span class="metric-label">RAM 30m AVG</span><span class="metric-value">{{.Resource.RAM30mLabel}}</span></span>
+{{end}}
+</div>
+{{end}}
 </div>
 <h3 class="monitor-name">{{.DisplayName}}</h3>
 </article>
@@ -71,7 +81,7 @@
 <span class="group-chevron" aria-hidden="true"></span>
 <span class="group-heading">
 <span class="group-name">{{.DisplayName}}</span>
-<span class="group-count">{{.MonitorCount}} monitors</span>
+<span class="group-summary-text">{{.SummaryLabel}}</span>
 </span>
 <span class="badge status-{{.StatusClass}}">
 <span class="status-dot" aria-hidden="true"></span>

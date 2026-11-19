@@ -21,6 +21,7 @@
 | `backend-core` (wiring) | 2 | `done` | Composición completa: stores, checkers con SSRF, auth, runner, River + retención, API chi, SPA y apagado ordenado | Compose verificado en WSL (migraciones, River, login, monitor, check, status page); rol `api`/`worker` respetado |
 | `frontend` (datos reales) | 2 | `done` | Dashboard conectado a la API real; login, monitores, checks, resultados/uptime y logout verificados por e2e | 5 warnings react-refresh; deuda de tipos `SessionInfo` vs `/auth/me` |
 | `statuspage` (datos reales) | 2 | `done` | Status page SSR + JSON con datos reales y branding; verificada por smoke y e2e | Incidencias/mantenimientos siguen vacíos (fase 2) |
+| `statuspage` (services layout) | 3 | `done` | Services full-width, grupos desplegables con resumen, ping diario y métricas de recursos desde metadata existente | Sin daemon/host monitor type; ver propuesta y handoff 2026-11-19 |
 | `master` | 3 | `done` | Revisión final de contrato, build, tests, compose y migraciones; ver handoff 2026-11-19 | Rate limit de login y `golangci-lint`/`sqlc` no ejecutados localmente; follow-ups en handoff |
 
 Estados válidos: `pending`, `in_progress`, `done`, `partial`, `blocked`.
@@ -55,6 +56,25 @@ Formato:
   - Add typed OpenAPI fields and a DB column for default open/closed and default monitor; rejected to avoid unnecessary contract churn for presentation preferences.
 - Decisión del master: approved (user requested this feature explicitly in this session).
 
+### 2026-11-19 master — services layout revision and host metrics scope
+- Qué:
+  - Rename the public status page section from Components to Services and render every service as a full-width row.
+  - Group rows remain collapsible and full width; their header shows the group title, service status summary and aggregate uptime. Expanded groups show each service with its uptime history, daily average ping and resource metrics when those values exist in existing check-result metadata.
+  - Add CPU/RAM averages over 30 minutes for ICMP/node-like monitors, CPU/RAM/disk averages over 15 minutes and a near-real-time bandwidth value refreshed with the existing 60-second page refresh.
+  - Keep the public JSON shape unchanged; service/resource additions are presentation-only view fields.
+- Por qué:
+  - The user corrected the previous layout: services must be full-width rows and groups must behave like full-width dropdowns with a summary.
+  - The repository has no implemented Linux daemon yet; the only agent artifact is `Dockerfile.agent`, a phase-3 placeholder. The user chose UI-only scope for this change.
+  - Existing `check_results.metadata` can carry optional resource samples without a migration or OpenAPI change.
+- Impacto:
+  - Touches public SSR templates/CSS, view construction and the status-page admin labels.
+  - Adds reads of recent `CheckResult` rows through the existing `CheckResultRepository.ListByMonitor` port.
+  - No database migration, OpenAPI change, environment variable, daemon binary or new monitor type in this change.
+- Alternativa:
+  - Implement the new `host` monitor type, daemon, authenticated ingestion endpoint and time-series tables now; deferred by user decision.
+- Decisión del master: approved (user corrected the UI and selected UI-only scope).
+  - Future direction: host metrics belong to a dedicated `host` monitor type with daemon push ingestion.
+
 ## 3. Decisiones registradas
 
 | Fecha | Decisión | Motivo |
@@ -82,6 +102,37 @@ Añade una entrada al terminar tu tarea:
 - Handoff:
 - Riesgos / deuda:
 ```
+
+### 2026-11-19 master — services layout revision done
+- Entregado:
+  - Sección pública renombrada a Services; monitors y grupos renderizados como filas a anchura completa.
+  - Grupos desplegables con título, resumen de servicios/estados/uptime y badges; al expandir muestran cada servicio con nombre, historial de uptime y AVG diario de ping.
+  - Resource strip opcional desde `check_results.metadata`: CPU/RAM/disco AVG 15 min, CPU/RAM AVG 30 min para ICMP/node-like y bandwidth derivado de RX/TX o metadata directa.
+  - Labels de administración EN/ES renombrados a Services/Servicios conservando las keys i18n existentes.
+  - Golden HTML regenerados y test específico de uptime, ping y resource metrics.
+- Comandos ejecutados:
+  - `gofmt -w` en archivos Go modificados → OK.
+  - `go test ./apps/server/internal/statuspage/... -run 'TestGroupedComponentsRenderAsCollapsibleCards|TestServiceRowsShowUptimePingAndResourceMetrics'` → OK.
+  - `$env:UPDATE_GOLDEN="1"; go test ./apps/server/internal/statuspage/... -run TestHTMLGoldenFiles; Remove-Item Env:UPDATE_GOLDEN` → OK.
+  - `go test ./apps/server/internal/statuspage/...` → OK.
+  - `go build ./...`, `go test ./...`, `go vet ./...` → OK.
+  - `pnpm --dir apps/web build` → OK.
+  - `pnpm --dir apps/web test` → 11/11 OK.
+  - `pnpm --dir apps/web lint` → 0 errores, 5 warnings preexistentes de `react-refresh/only-export-components`.
+  - `pnpm --dir tests/e2e test` con `.env` inyectado, `STATMAN_E2E_STATUS_SLUG=demo`, credenciales de seed y puertos frescos 8087/8107 → 5 passed, 1 skipped (viewer).
+- Decisiones dentro del scope:
+  - Alcance solo UI: no hay daemon, host monitor type, DB migration, cambio de OpenAPI ni variable de entorno nueva.
+  - La API pública JSON mantiene su forma; los campos de vista nuevos son `json:"-"`.
+  - Las muestras recientes se leen con `CheckResultRepository.ListByMonitor` en una ventana de 30 minutos.
+  - Detección de nodo por tipo ICMP o metadata truthy (`node`, `is_node`, `host_metrics`, `agent`); la franja de recursos se omite si no hay metadata.
+  - Bandwidth usa valores directos `bandwidth_bps`/`bandwidth_mbps` cuando existen; si no, se deriva de contadores RX/TX. El refresco sigue siendo el meta refresh existente de 60 s.
+- Handoff:
+  - `master`: implementar el tipo `host` y la ingesta del daemon requiere antes una propuesta de contrato (DB, OpenAPI y variables de entorno) registrada en este archivo.
+  - `qa`: añadir cobertura e2e del heading Services, resumen de grupo y resource strip cuando se necesite.
+- Riesgos / deuda:
+  - Las métricas dependen de que checkers/agentes futuros pueblen `check_results.metadata`; sin esos datos la UI no muestra resource strip.
+  - La bandwidth derivada necesita al menos dos muestras de contadores dentro de la ventana; si no, hace falta metadata directa.
+  - El refresco de bandwidth es a nivel de página (60 s), no un stream en tiempo real.
 
 ### 2026-11-19 master — done
 - Entregado:

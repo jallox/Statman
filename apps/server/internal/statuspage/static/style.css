@@ -237,16 +237,15 @@ button:focus-visible {
   background: var(--unknown-bg);
 }
 
-.standalone-list,
+.service-list,
 .group-body {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
-.group-list {
-  display: grid;
-  gap: 0.75rem;
+.services {
+  margin-top: 2.5rem;
 }
 
 .status-card {
@@ -314,10 +313,44 @@ button:focus-visible {
 }
 
 .uptime-summary,
+.ping-summary,
 .monitor-description {
   margin: 0;
   color: var(--muted);
   font-size: 0.8125rem;
+}
+
+.ping-summary {
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-list {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-alt);
+  font-size: 0.75rem;
+}
+
+.metric-label {
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.metric-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .monitor-name,
@@ -381,7 +414,7 @@ button:focus-visible {
   flex-direction: column;
 }
 
-.group-count {
+.group-summary-text {
   color: var(--muted);
   font-size: 0.75rem;
   text-transform: uppercase;

@@ -189,6 +189,7 @@ func (f *fakeStates) ApplyResult(context.Context, uuid.UUID, domain.CheckResult,
 type fakeResults struct {
 	mu     sync.Mutex
 	uptime map[uuid.UUID][]domain.UptimeDay
+	recent map[uuid.UUID][]domain.CheckResult
 	err    error
 	calls  map[uuid.UUID]int
 }
@@ -207,8 +208,20 @@ func (f *fakeResults) DailyUptime(_ context.Context, id uuid.UUID, _ int, _ time
 }
 
 func (f *fakeResults) Insert(context.Context, *domain.CheckResult) error { return errNotImplemented }
-func (f *fakeResults) ListByMonitor(context.Context, uuid.UUID, time.Time, time.Time, int, string) ([]domain.CheckResult, string, error) {
-	return nil, "", errNotImplemented
+func (f *fakeResults) ListByMonitor(_ context.Context, id uuid.UUID, from, to time.Time, _ int, _ string) ([]domain.CheckResult, string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return nil, "", f.err
+	}
+	samples := make([]domain.CheckResult, 0)
+	for _, sample := range f.recent[id] {
+		if sample.CheckedAt.Before(from) || sample.CheckedAt.After(to) {
+			continue
+		}
+		samples = append(samples, sample)
+	}
+	return samples, "", nil
 }
 func (f *fakeResults) DeleteOlderThan(context.Context, time.Time) (int64, error) {
 	return 0, errNotImplemented

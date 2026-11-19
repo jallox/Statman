@@ -470,10 +470,11 @@ func TestGroupedComponentsRenderAsCollapsibleCards(t *testing.T) {
 				assert.Contains(t, body, `<details class="group-card status-card status-up">`)
 			}
 			assert.Contains(t, body, `<span class="group-name">Payments</span>`)
+			assert.Contains(t, body, `2 services · 2 operational`)
 			assert.Contains(t, body, `<h3 class="monitor-name">Core API</h3>`)
 			assert.Contains(t, body, `<h3 class="monitor-name">Webhooks</h3>`)
 
-			barsAt := strings.Index(body, `<div class="uptime-bars" role="group" aria-label="Uptime for API">`)
+			barsAt := strings.Index(body, `<div class="uptime-bars" role="group" aria-label="Uptime history for API">`)
 			infoAt := strings.Index(body, `<div class="monitor-info">`)
 			nameAt := strings.Index(body, `<h3 class="monitor-name">API</h3>`)
 			require.NotEqual(t, -1, barsAt)
@@ -514,4 +515,60 @@ func TestDefaultStatusPageResolution(t *testing.T) {
 		require.Equal(t, http.StatusOK, recorder.Code)
 		assert.Contains(t, recorder.Body.String(), "Acme Status")
 	})
+}
+
+func TestServiceRowsShowUptimePingAndResourceMetrics(t *testing.T) {
+	f := newFixture(t)
+	f.results.uptime[monitorID][2].AvgLatencyMS = 12.5
+	f.monitors.monitors[monitorID].Type = domain.MonitorTypeICMP
+	f.results.recent = map[uuid.UUID][]domain.CheckResult{
+		monitorID: {
+			{
+				CheckedAt: fixedNow.Add(-20 * time.Minute),
+				Metadata: map[string]any{
+					"cpu_percentage":    30.0,
+					"memory_percentage": 60.0,
+				},
+			},
+			{
+				CheckedAt: fixedNow.Add(-5 * time.Minute),
+				Metadata: map[string]any{
+					"cpu_percentage":    10.0,
+					"memory_percentage": 40.0,
+					"disk_percentage":   60.0,
+					"rx_bytes":          1_000_000.0,
+					"tx_bytes":          2_000_000.0,
+				},
+			},
+			{
+				CheckedAt: fixedNow.Add(-4 * time.Minute),
+				Metadata: map[string]any{
+					"cpu_percentage":    20.0,
+					"memory_percentage": 50.0,
+					"disk_percentage":   70.0,
+					"rx_bytes":          2_000_000.0,
+					"tx_bytes":          4_000_000.0,
+				},
+			},
+		},
+	}
+
+	recorder := request(t, f.handler, http.MethodGet, "/status/acme", nil)
+	require.Equal(t, http.StatusOK, recorder.Code)
+	body := recorder.Body.String()
+
+	assert.Contains(t, body, `<h2 id="services-heading" class="section-title">Services</h2>`)
+	assert.Contains(t, body, `AVG ping 2026-01-03: 12.50 ms`)
+	assert.Contains(t, body, `CPU 15m AVG`)
+	assert.Contains(t, body, `15.0%`)
+	assert.Contains(t, body, `RAM 15m AVG`)
+	assert.Contains(t, body, `45.0%`)
+	assert.Contains(t, body, `Disk 15m AVG`)
+	assert.Contains(t, body, `65.0%`)
+	assert.Contains(t, body, `Bandwidth`)
+	assert.Contains(t, body, `0.40 Mbps`)
+	assert.Contains(t, body, `CPU 30m AVG`)
+	assert.Contains(t, body, `20.0%`)
+	assert.Contains(t, body, `RAM 30m AVG`)
+	assert.Contains(t, body, `50.0%`)
 }

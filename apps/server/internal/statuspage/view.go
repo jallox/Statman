@@ -2,6 +2,7 @@ package statuspage
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -9,6 +10,7 @@ import (
 	"net/url"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,6 +24,7 @@ const (
 	DefaultPrimaryColor = "#2563eb"
 	DefaultTimezone     = "UTC"
 	maxGroupMonitors    = 500
+	resourceSampleLimit = 200
 )
 
 var (
@@ -34,6 +37,15 @@ var (
 		domain.StatusDegraded: 2,
 		domain.StatusDown:     3,
 	}
+
+	cpuMetricKeys       = []string{"cpu_pct", "cpu_percent", "cpu_percentage", "cpu_usage"}
+	ramMetricKeys       = []string{"ram_pct", "ram_percent", "ram_percentage", "ram_usage", "memory_pct", "memory_percent", "memory_percentage", "memory_usage"}
+	diskMetricKeys      = []string{"disk_pct", "disk_percent", "disk_percentage", "disk_usage"}
+	rxMetricKeys        = []string{"rx_bytes", "bytes_received", "network_rx_bytes", "bandwidth_rx_bytes"}
+	txMetricKeys        = []string{"tx_bytes", "bytes_sent", "network_tx_bytes", "bandwidth_tx_bytes"}
+	bandwidthMetricKeys = []string{"bandwidth_bps", "network_bps"}
+	bandwidthMbpsKeys   = []string{"bandwidth_mbps", "network_mbps"}
+	nodeMetricTrueKeys  = []string{"node", "is_node", "host_metrics", "agent"}
 )
 
 type PageView struct {
@@ -83,8 +95,28 @@ type ComponentView struct {
 	StatusLabel  string          `json:"-"`
 	StatusClass  string          `json:"-"`
 	UptimeLabel  string          `json:"-"`
+	SummaryLabel string          `json:"-"`
+	PingLabel    string          `json:"-"`
 	Bars         []BarView       `json:"-"`
 	ShowUptime   bool            `json:"-"`
+	Resource     ResourceView    `json:"-"`
+}
+
+type ResourceView struct {
+	IsNode         bool
+	HasData        bool
+	CPU15m         *float64
+	RAM15m         *float64
+	Disk15m        *float64
+	CPU30m         *float64
+	RAM30m         *float64
+	BandwidthMbps  *float64
+	CPU15mLabel    string
+	RAM15mLabel    string
+	Disk15mLabel   string
+	CPU30mLabel    string
+	RAM30mLabel    string
+	BandwidthLabel string
 }
 
 type UptimeDayView struct {
@@ -141,6 +173,7 @@ type buildState struct {
 	states        map[uuid.UUID]domain.MonitorState
 	groupMonitors map[uuid.UUID][]domain.Monitor
 	uptime        map[uuid.UUID][]domain.UptimeDay
+	recent        map[uuid.UUID][]domain.CheckResult
 	branding      map[string]any
 }
 
@@ -178,6 +211,7 @@ func (b *builder) Build(ctx context.Context, slug string) (*PageView, error) {
 		states:        make(map[uuid.UUID]domain.MonitorState),
 		groupMonitors: make(map[uuid.UUID][]domain.Monitor),
 		uptime:        make(map[uuid.UUID][]domain.UptimeDay),
+		recent:        make(map[uuid.UUID][]domain.CheckResult),
 		branding:      settings.Branding,
 	}
 
@@ -256,6 +290,7 @@ func (b *builder) buildComponent(ctx context.Context, state *buildState, compone
 		view.Status = child.Status
 		view.StatusLabel = child.StatusLabel
 		view.StatusClass = child.StatusClass
+		view.Resource = child.Resource
 		if child.Status != "" {
 			statuses = append(statuses, domain.MonitorStatus(child.Status))
 			hasMonitors = true
@@ -299,6 +334,11 @@ func (b *builder) buildComponent(ctx context.Context, state *buildState, compone
 		view.UptimeLabel = uptimeSummary(percentage, days)
 		view.Bars = uptimeBars(aggregated)
 		view.ShowUptime = state.showUptime && component.ShowUptime
+	}
+
+	view.PingLabel = dailyPingLabel(view.UptimeHistory)
+	if view.IsGroup {
+		view.SummaryLabel = serviceSummary(view.Children, view.UptimePct)
 	}
 
 	componentStatus := worstStatus(statuses...)
@@ -349,6 +389,12 @@ func (b *builder) buildMonitorView(ctx context.Context, state *buildState, id uu
 		view.UptimeLabel = uptimeSummary(percentage, days)
 		view.Bars = uptimeBars(uptime)
 		view.ShowUptime = state.showUptime && showUptime
+		view.PingLabel = dailyPingLabel(view.UptimeHistory)
+		recent, err := b.loadRecentResults(ctx, state, id)
+		if err != nil {
+			return view, nil, err
+		}
+		view.Resource = resourceView(monitor, recent, state.now)
 		return view, uptime, nil
 	}
 
@@ -429,6 +475,22 @@ func (b *builder) loadUptime(ctx context.Context, state *buildState, id uuid.UUI
 	}
 	state.uptime[id] = series
 	return series, nil
+}
+
+func (b *builder) loadRecentResults(ctx context.Context, state *buildState, id uuid.UUID) ([]domain.CheckResult, error) {
+	if samples, ok := state.recent[id]; ok {
+		return samples, nil
+	}
+	from := state.now.Add(-30 * time.Minute)
+	samples, _, err := b.results.ListByMonitor(ctx, id, from, state.now, resourceSampleLimit, "")
+	if err != nil {
+		return nil, fmt.Errorf("load recent results for monitor %s: %w", id, err)
+	}
+	sort.SliceStable(samples, func(i, j int) bool {
+		return samples[i].CheckedAt.Before(samples[j].CheckedAt)
+	})
+	state.recent[id] = samples
+	return samples, nil
 }
 
 func applyBranding(view *PageView, page *domain.StatusPage, settings *domain.WorkspaceSettings, poweredBy string) {
@@ -656,6 +718,226 @@ func uptimeBars(days []domain.UptimeDay) []BarView {
 		}
 	}
 	return bars
+}
+
+type metricAccumulator struct {
+	sum   float64
+	count int
+}
+
+type counterSample struct {
+	at time.Time
+	rx float64
+	tx float64
+}
+
+func dailyPingLabel(history []UptimeDayView) string {
+	for i := len(history) - 1; i >= 0; i-- {
+		if history[i].AvgLatencyMS > 0 {
+			return fmt.Sprintf("AVG ping %s: %.2f ms", history[i].Day, history[i].AvgLatencyMS)
+		}
+	}
+	return ""
+}
+
+func serviceSummary(children []ComponentView, uptimePct *float64) string {
+	if len(children) == 0 {
+		return "No services"
+	}
+	counts := map[domain.MonitorStatus]int{}
+	for _, child := range children {
+		counts[normalizeStatus(domain.MonitorStatus(child.Status))]++
+	}
+	parts := []string{fmt.Sprintf("%d %s", len(children), serviceWord(len(children)))}
+	for _, status := range []domain.MonitorStatus{domain.StatusUp, domain.StatusDegraded, domain.StatusDown, domain.StatusUnknown} {
+		if counts[status] > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", counts[status], summaryStatusWord(status)))
+		}
+	}
+	if uptimePct != nil {
+		parts = append(parts, fmt.Sprintf("%.2f%% uptime", *uptimePct))
+	}
+	return strings.Join(parts, " · ")
+}
+
+func resourceView(monitor *domain.Monitor, samples []domain.CheckResult, now time.Time) ResourceView {
+	view := ResourceView{IsNode: isNodeMonitor(monitor, samples)}
+	var cpu15, ram15, disk15, cpu30, ram30 metricAccumulator
+	var lastCounters *counterSample
+	var derivedBandwidth *float64
+	var directBandwidth *float64
+
+	for _, sample := range samples {
+		age := now.Sub(sample.CheckedAt)
+		if age < 0 || age > 30*time.Minute {
+			continue
+		}
+		if cpu, ok := firstMetric(sample.Metadata, cpuMetricKeys...); ok {
+			addMetric(&cpu30, cpu)
+			if age <= 15*time.Minute {
+				addMetric(&cpu15, cpu)
+			}
+		}
+		if ram, ok := firstMetric(sample.Metadata, ramMetricKeys...); ok {
+			addMetric(&ram30, ram)
+			if age <= 15*time.Minute {
+				addMetric(&ram15, ram)
+			}
+		}
+		if disk, ok := firstMetric(sample.Metadata, diskMetricKeys...); ok {
+			addMetric(&disk15, disk)
+		}
+		if rx, rxOK := firstMetric(sample.Metadata, rxMetricKeys...); rxOK {
+			if tx, txOK := firstMetric(sample.Metadata, txMetricKeys...); txOK {
+				current := &counterSample{at: sample.CheckedAt, rx: rx, tx: tx}
+				if lastCounters != nil && current.at.After(lastCounters.at) {
+					elapsed := current.at.Sub(lastCounters.at).Seconds()
+					delta := (current.rx - lastCounters.rx) + (current.tx - lastCounters.tx)
+					if elapsed > 0 && delta >= 0 {
+						value := delta * 8 / elapsed / 1_000_000
+						derivedBandwidth = &value
+					}
+				}
+				lastCounters = current
+			}
+		}
+		if bps, ok := firstMetric(sample.Metadata, bandwidthMetricKeys...); ok {
+			value := bps / 1_000_000
+			directBandwidth = &value
+		}
+		if mbps, ok := firstMetric(sample.Metadata, bandwidthMbpsKeys...); ok {
+			value := mbps
+			directBandwidth = &value
+		}
+	}
+
+	view.CPU15m = metricAverage(cpu15)
+	view.RAM15m = metricAverage(ram15)
+	view.Disk15m = metricAverage(disk15)
+	view.CPU30m = metricAverage(cpu30)
+	view.RAM30m = metricAverage(ram30)
+	if directBandwidth != nil {
+		view.BandwidthMbps = directBandwidth
+	} else {
+		view.BandwidthMbps = derivedBandwidth
+	}
+	view.HasData = view.CPU15m != nil || view.RAM15m != nil || view.Disk15m != nil || view.CPU30m != nil || view.RAM30m != nil || view.BandwidthMbps != nil
+	view.CPU15mLabel = percentageLabel(view.CPU15m)
+	view.RAM15mLabel = percentageLabel(view.RAM15m)
+	view.Disk15mLabel = percentageLabel(view.Disk15m)
+	view.CPU30mLabel = percentageLabel(view.CPU30m)
+	view.RAM30mLabel = percentageLabel(view.RAM30m)
+	view.BandwidthLabel = bandwidthLabel(view.BandwidthMbps)
+	return view
+}
+
+func isNodeMonitor(monitor *domain.Monitor, samples []domain.CheckResult) bool {
+	if monitor != nil && monitor.Type == domain.MonitorTypeICMP {
+		return true
+	}
+	for _, sample := range samples {
+		for _, key := range nodeMetricTrueKeys {
+			if truthyMetric(sample.Metadata[key]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func addMetric(accumulator *metricAccumulator, value float64) {
+	accumulator.sum += value
+	accumulator.count++
+}
+
+func metricAverage(accumulator metricAccumulator) *float64 {
+	if accumulator.count == 0 {
+		return nil
+	}
+	value := round2(accumulator.sum / float64(accumulator.count))
+	return &value
+}
+
+func firstMetric(metadata map[string]any, keys ...string) (float64, bool) {
+	for _, key := range keys {
+		if value, ok := metricNumber(metadata[key]); ok {
+			return value, true
+		}
+	}
+	return 0, false
+}
+
+func metricNumber(value any) (float64, bool) {
+	switch current := value.(type) {
+	case float64:
+		return current, true
+	case float32:
+		return float64(current), true
+	case int:
+		return float64(current), true
+	case int64:
+		return float64(current), true
+	case json.Number:
+		parsed, err := current.Float64()
+		return parsed, err == nil
+	case string:
+		parsed, err := strconv.ParseFloat(strings.TrimSpace(current), 64)
+		return parsed, err == nil
+	default:
+		return 0, false
+	}
+}
+
+func truthyMetric(value any) bool {
+	switch current := value.(type) {
+	case bool:
+		return current
+	case float64:
+		return current != 0
+	case string:
+		switch strings.ToLower(strings.TrimSpace(current)) {
+		case "1", "true", "yes", "node", "host":
+			return true
+		default:
+			return false
+		}
+	default:
+		return false
+	}
+}
+
+func percentageLabel(value *float64) string {
+	if value == nil {
+		return "n/a"
+	}
+	return fmt.Sprintf("%.1f%%", *value)
+}
+
+func bandwidthLabel(value *float64) string {
+	if value == nil {
+		return "n/a"
+	}
+	return fmt.Sprintf("%.2f Mbps", *value)
+}
+
+func serviceWord(count int) string {
+	if count == 1 {
+		return "service"
+	}
+	return "services"
+}
+
+func summaryStatusWord(status domain.MonitorStatus) string {
+	switch normalizeStatus(status) {
+	case domain.StatusUp:
+		return "operational"
+	case domain.StatusDegraded:
+		return "degraded"
+	case domain.StatusDown:
+		return "outage"
+	default:
+		return "unknown"
+	}
 }
 
 func barClass(percentage float64) string {
