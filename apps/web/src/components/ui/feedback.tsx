@@ -41,7 +41,7 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 border border-dashed border-slate-300 bg-slate-50 px-6 py-14 text-center">
-      <p className="label-mono">No data</p>
+      <p className="label-ui">No data</p>
       <p className="text-sm font-semibold text-slate-900">{title}</p>
       {description ? <p className="max-w-md text-sm text-slate-600">{description}</p> : null}
       {action ? <div className="mt-3">{action}</div> : null}
@@ -73,7 +73,7 @@ export function ErrorState({
       <button
         type="button"
         onClick={onRetry}
-        className="mt-2 border border-rose-300 bg-white px-3 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-rose-800 hover:bg-rose-50"
+        className="mt-2 border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-rose-800 hover:bg-rose-50"
       >
         {retryLabel}
       </button>
@@ -94,7 +94,7 @@ export function PageHeader({
     <div className="mb-6 border-b border-slate-200 pb-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="label-mono mb-2">STATMAN / {title}</p>
+          <p className="label-ui mb-2">STATMAN / {title}</p>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
           {description ? <p className="mt-1 text-sm text-slate-600">{description}</p> : null}
         </div>

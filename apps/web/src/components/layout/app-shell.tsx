@@ -45,7 +45,7 @@ function NavGroup({ items, label, onNavigate }: { items: NavItem[]; label: strin
 
   return (
     <div className="mb-6">
-      <p className="label-mono mb-2 px-3">{label}</p>
+      <p className="label-ui mb-2 px-3">{label}</p>
       <nav aria-label={t("nav.main")} className="flex flex-col">
         {visible.map((item) => {
           const Icon = item.icon;
@@ -57,7 +57,7 @@ function NavGroup({ items, label, onNavigate }: { items: NavItem[]; label: strin
               onClick={onNavigate}
               className={({ isActive }) =>
                 cn(
-                  "flex items-center gap-3 border-l-2 px-3 py-2 font-mono text-xs font-medium uppercase tracking-wider transition-colors",
+                  "flex items-center gap-3 border-l-2 px-3 py-2 text-xs font-semibold uppercase tracking-[0.1em] transition-colors",
                   isActive
                     ? "border-sky-500 bg-slate-900 text-white"
                     : "border-transparent text-slate-600 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900",
@@ -90,7 +90,7 @@ export function AppShell() {
         {t("nav.main")}
       </a>
 
-      <div className="mx-auto flex min-h-screen max-w-[1680px]">
+      <div className="flex min-h-screen w-full">
         <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
           <Brand />
           <div className="flex-1 px-3 py-6">
@@ -99,8 +99,8 @@ export function AppShell() {
           </div>
           <LanguageSelect />
           <div className="border-t border-slate-200 px-4 py-3">
-            <p className="tech-meta">BUILD · MVP</p>
-            <p className="tech-meta">REGION · LOCAL</p>
+            <p className="meta-text">BUILD · MVP</p>
+            <p className="meta-text">REGION · LOCAL</p>
           </div>
         </aside>
 
@@ -125,15 +125,15 @@ export function AppShell() {
 
             <div className="hidden items-center gap-3 lg:flex">
               <span className="h-2 w-2 bg-sky-600" aria-hidden="true" />
-              <p className="label-mono">Operations console</p>
+              <p className="label-ui">Operations console</p>
             </div>
 
             <div className="ml-auto flex items-center gap-4">
               <div className="hidden text-right sm:block">
-                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-900">
+                <p className="text-xs font-semibold text-slate-900">
                   {user?.name}
                 </p>
-                <p className="tech-meta">
+                <p className="meta-text">
                   {user?.email}
                   {role ? ` / ${role}` : ""}
                 </p>
@@ -141,7 +141,7 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={() => void logout().then(() => navigate("/login"))}
-                className="inline-flex items-center gap-2 border border-slate-300 px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-700 hover:border-slate-400 hover:bg-slate-100"
+                className="inline-flex items-center gap-2 border border-slate-300 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-700 hover:border-slate-400 hover:bg-slate-100"
               >
                 <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
                 {t("nav.signOut")}
@@ -177,13 +177,13 @@ function Brand({ compact = false }: { compact?: boolean }) {
       </span>
       {!compact ? (
         <div className="min-w-0">
-          <p className="font-mono text-sm font-bold uppercase tracking-[0.16em] text-slate-900">
+          <p className="text-sm font-bold uppercase tracking-[0.16em] text-slate-900">
             {t("app.name")}
           </p>
-          <p className="tech-meta truncate">{t("app.tagline")}</p>
+          <p className="meta-text truncate">{t("app.tagline")}</p>
         </div>
       ) : (
-        <p className="font-mono text-sm font-bold uppercase tracking-[0.16em] text-slate-900">
+        <p className="text-sm font-bold uppercase tracking-[0.16em] text-slate-900">
           {t("app.name")}
         </p>
       )}
@@ -195,11 +195,11 @@ function LanguageSelect() {
   const { t, locale, setLocale } = useI18n();
   return (
     <label className="block border-t border-slate-200 px-4 py-3">
-      <span className="label-mono">{t("nav.language")}</span>
+      <span className="label-ui">{t("nav.language")}</span>
       <select
         value={locale}
         onChange={(event) => setLocale(event.target.value === "es" ? "es" : "en")}
-        className="mt-1.5 block w-full border border-slate-300 bg-white px-2 py-1.5 font-mono text-xs text-slate-900"
+        className="mt-1.5 block w-full border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900"
       >
         <option value="en">{t("common.languageEnglish")}</option>
         <option value="es">{t("common.languageSpanish")}</option>

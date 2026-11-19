@@ -30,11 +30,11 @@ export function DialogContent({
           className,
         )}
       >
-        <DialogPrimitive.Title className="font-mono text-sm font-semibold uppercase tracking-[0.14em] text-slate-900">
+        <DialogPrimitive.Title className="text-sm font-semibold uppercase tracking-[0.14em] text-slate-900">
           {title}
         </DialogPrimitive.Title>
         {description ? (
-          <DialogPrimitive.Description className="tech-meta mt-1">
+          <DialogPrimitive.Description className="meta-text mt-1">
             {description}
           </DialogPrimitive.Description>
         ) : null}

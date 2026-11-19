@@ -26,7 +26,7 @@ export function TableHead({ className, ...props }: ThHTMLAttributes<HTMLTableCel
     <th
       scope="col"
       className={cn(
-        "whitespace-nowrap px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600",
+        "whitespace-nowrap px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600",
         className,
       )}
       {...props}

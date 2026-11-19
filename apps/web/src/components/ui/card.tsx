@@ -13,7 +13,7 @@ export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingEle
   return (
     <h2
       className={cn(
-        "font-mono text-xs font-semibold uppercase tracking-[0.14em] text-slate-900",
+        "text-xs font-semibold uppercase tracking-[0.14em] text-slate-900",
         className,
       )}
       {...props}
@@ -22,7 +22,7 @@ export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingEle
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("tech-meta mt-1", className)} {...props} />;
+  return <p className={cn("meta-text mt-1", className)} {...props} />;
 }
 
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {

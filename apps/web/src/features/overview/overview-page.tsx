@@ -113,10 +113,10 @@ export function OverviewPage() {
 
       <section className="panel mb-4 grid gap-px bg-slate-200 md:grid-cols-[1.4fr_1fr_1fr]">
         <div className="bg-white p-5">
-          <p className="label-mono">{t("overview.fleetHealth")}</p>
+          <p className="label-ui">{t("overview.fleetHealth")}</p>
           <div className="mt-3 flex items-end gap-4">
             <p
-              className={`font-mono text-4xl font-semibold leading-none tracking-tight ${
+              className={`text-4xl font-semibold leading-none tracking-tight ${
                 fleetStatus === "down"
                   ? "text-rose-600"
                   : fleetStatus === "degraded"
@@ -129,7 +129,7 @@ export function OverviewPage() {
             <span className="h-8 w-px bg-slate-200" aria-hidden="true" />
             <div>
               <p className="metric-value">{formatNumber(Math.round(healthyShare), localeTag)}%</p>
-              <p className="tech-meta">{t("overview.healthyShare")}</p>
+              <p className="meta-text">{t("overview.healthyShare")}</p>
             </div>
           </div>
         </div>
@@ -161,7 +161,7 @@ export function OverviewPage() {
         <Card>
           <CardHeader>
             <CardTitle>{t("overview.problemsTitle")}</CardTitle>
-            <span className="tech-meta">{String(problems.length).padStart(2, "0")}</span>
+            <span className="meta-text">{String(problems.length).padStart(2, "0")}</span>
           </CardHeader>
           <CardContent className="p-0">
             {problems.length === 0 ? (
@@ -178,7 +178,7 @@ export function OverviewPage() {
                     >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-slate-900">{monitor.name}</p>
-                        <p className="tech-meta mt-0.5">
+                        <p className="meta-text mt-0.5">
                           {monitor.type.toUpperCase()} · {formatLatency(monitor.state?.last_latency_ms, localeTag)}
                         </p>
                       </div>
@@ -197,7 +197,7 @@ export function OverviewPage() {
         <Card>
           <CardHeader>
             <CardTitle>{t("overview.responseTitle")}</CardTitle>
-            <span className="tech-meta">MS</span>
+            <span className="meta-text">MS</span>
           </CardHeader>
           <CardContent className="p-0">
             {latencySamples.length === 0 ? (
@@ -213,11 +213,11 @@ export function OverviewPage() {
                       <div className="flex items-center justify-between gap-3">
                         <Link
                           to={`/monitors/${monitor.id}`}
-                          className="truncate font-mono text-xs text-slate-800 hover:text-sky-700"
+                          className="truncate text-xs text-slate-800 hover:text-sky-700"
                         >
                           {monitor.name}
                         </Link>
-                        <span className="font-mono text-xs tabular-nums text-slate-900">
+                        <span className="text-xs tabular-nums text-slate-900">
                           {formatLatency(latency, localeTag)}
                         </span>
                       </div>
@@ -244,7 +244,7 @@ export function OverviewPage() {
         <Card>
           <CardHeader>
             <CardTitle>{t("overview.recentTitle")}</CardTitle>
-            <span className="tech-meta">06</span>
+            <span className="meta-text">06</span>
           </CardHeader>
           <CardContent className="p-0">
             {recentChanges.length === 0 ? (
@@ -262,7 +262,7 @@ export function OverviewPage() {
                       >
                         {monitor.name}
                       </Link>
-                      <p className="tech-meta mt-0.5">
+                      <p className="meta-text mt-0.5">
                         {formatDateTime(monitor.state?.last_status_change_at, localeTag)}
                       </p>
                     </div>
@@ -281,7 +281,7 @@ export function OverviewPage() {
       <Card className="mt-4">
         <CardHeader>
           <CardTitle>{t("overview.activityTitle")}</CardTitle>
-          <span className="tech-meta">UTC</span>
+          <span className="meta-text">UTC</span>
         </CardHeader>
         <CardContent className="p-0">
           <ul className="divide-y divide-slate-200">
@@ -296,9 +296,9 @@ export function OverviewPage() {
                 >
                   {monitor.name}
                 </Link>
-                <span className="tech-meta hidden sm:block">{monitor.type.toUpperCase()}</span>
-                <span className="tech-meta">LOCAL</span>
-                <span className="tech-meta w-20 text-right">
+                <span className="meta-text hidden sm:block">{monitor.type.toUpperCase()}</span>
+                <span className="meta-text">LOCAL</span>
+                <span className="meta-text w-20 text-right">
                   {monitor.state?.last_checked_at
                     ? formatDateTime(monitor.state.last_checked_at, localeTag)
                     : t("overview.never")}
@@ -309,7 +309,7 @@ export function OverviewPage() {
         </CardContent>
       </Card>
 
-      <p className="tech-meta mt-4 flex items-center gap-2">
+      <p className="meta-text mt-4 flex items-center gap-2">
         <span className="h-1.5 w-1.5 bg-emerald-500" aria-hidden="true" />
         {t("overview.updatedEvery")}
       </p>
@@ -320,7 +320,7 @@ export function OverviewPage() {
 function HeatCell({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
     <div className="bg-white p-5">
-      <p className="label-mono">{label}</p>
+      <p className="label-ui">{label}</p>
       <p className={`metric-value mt-3 ${tone}`}>{String(value).padStart(2, "0")}</p>
     </div>
   );
@@ -330,7 +330,7 @@ function SummaryCard({ label, value, tone }: { label: string; value: number; ton
   const { localeTag } = useI18n();
   return (
     <div className="bg-white p-4">
-      <p className="label-mono">{label}</p>
+      <p className="label-ui">{label}</p>
       <p className={`metric-value mt-2 ${tone}`}>{formatNumber(value, localeTag)}</p>
     </div>
   );

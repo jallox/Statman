@@ -74,15 +74,15 @@ export function LoginPage() {
             <span className="flex h-10 w-10 items-center justify-center bg-sky-600 font-mono text-sm font-bold">
               SM
             </span>
-            <p className="font-mono text-sm font-bold uppercase tracking-[0.2em]">
+            <p className="text-sm font-bold uppercase tracking-[0.2em]">
               {t("app.name")}
             </p>
           </div>
           <div className="mt-20 max-w-md">
-            <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-slate-400">
+            <p className="text-[10px] uppercase tracking-[0.24em] text-slate-400">
               Infrastructure / Observability
             </p>
-            <h2 className="mt-4 font-mono text-4xl font-semibold leading-[1.05] tracking-tight">
+            <h2 className="mt-4 text-4xl font-semibold leading-[1.05] tracking-tight">
               KNOW
               <br />
               THE STATE
@@ -94,7 +94,7 @@ export function LoginPage() {
             </p>
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-px border border-slate-700 bg-slate-700 font-mono text-[10px] uppercase tracking-wider">
+        <div className="grid grid-cols-3 gap-px border border-slate-700 bg-slate-700 text-[10px] uppercase tracking-wider">
           <div className="bg-slate-900 p-3">
             <p className="text-slate-500">Protocol</p>
             <p className="mt-1 text-slate-200">HTTP/TCP/ICMP</p>
@@ -116,13 +116,13 @@ export function LoginPage() {
             <span className="flex h-10 w-10 items-center justify-center bg-sky-600 text-white">
               <AlertTriangle aria-hidden="true" className="h-5 w-5" />
             </span>
-            <p className="font-mono text-sm font-bold uppercase tracking-[0.18em] text-slate-900">
+            <p className="text-sm font-bold uppercase tracking-[0.18em] text-slate-900">
               {t("app.name")}
             </p>
           </div>
 
           <div className="mb-6">
-            <p className="label-mono mb-2">Secure access / console</p>
+            <p className="label-ui mb-2">Secure access / console</p>
             <h1 className="text-xl font-semibold tracking-tight text-slate-900">
               {t("login.title")}
             </h1>
@@ -181,7 +181,7 @@ export function LoginPage() {
             </CardContent>
           </Card>
 
-          <p className="tech-meta mt-4 text-center">{t("login.demoHint")}</p>
+          <p className="meta-text mt-4 text-center">{t("login.demoHint")}</p>
         </div>
       </section>
     </div>

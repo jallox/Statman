@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
-import { useDeferredValue, useEffect, useState } from "react";
+import { useDeferredValue, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Badge, StatusBadge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { buttonVariants, Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { EmptyState, ErrorState, PageHeader, TableSkeleton } from "@/components/ui/feedback";
 import { Input, Label, Select } from "@/components/ui/input";
@@ -12,12 +12,18 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/components/ui/toast";
 import { ApiError, api, type Monitor, type MonitorType } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { useI18n, statusKey } from "@/lib/i18n";
+import { statusKey, useI18n } from "@/lib/i18n";
 import { usePaginatedQuery } from "@/lib/query";
-import { formatDateTime, formatLatency, joinTags } from "@/lib/utils";
+import { cn, formatDateTime, formatLatency, joinTags } from "@/lib/utils";
 
 const monitorTypes: MonitorType[] = ["http", "tcp", "icmp"];
 const monitorStatuses = ["up", "degraded", "down", "unknown"] as const;
+const statusTone: Record<string, string> = {
+  up: "text-emerald-600",
+  degraded: "text-amber-600",
+  down: "text-rose-600",
+  unknown: "text-slate-500",
+};
 
 export function MonitorsPage() {
   const { t, localeTag } = useI18n();
@@ -66,7 +72,10 @@ export function MonitorsPage() {
         toast.error(t("monitorDetail.checkAlreadyRunning"));
         return;
       }
-      toast.error(error instanceof ApiError ? error.title : t("common.error"), error instanceof ApiError ? error.detail : undefined);
+      toast.error(
+        error instanceof ApiError ? error.title : t("common.error"),
+        error instanceof ApiError ? error.detail : undefined,
+      );
     },
   });
 
@@ -78,7 +87,10 @@ export function MonitorsPage() {
       queryClient.invalidateQueries({ queryKey: ["monitors"] });
     },
     onError: (error) => {
-      toast.error(error instanceof ApiError ? error.title : t("common.error"), error instanceof ApiError ? error.detail : undefined);
+      toast.error(
+        error instanceof ApiError ? error.title : t("common.error"),
+        error instanceof ApiError ? error.detail : undefined,
+      );
     },
   });
 
@@ -101,93 +113,112 @@ export function MonitorsPage() {
         description={t("monitors.subtitle")}
         actions={
           canWrite ? (
-            <Link
-              to="/monitors/new"
-              className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-            >
-              <Plus aria-hidden="true" className="h-4 w-4" />
+            <Link to="/monitors/new" className={buttonVariants({ variant: "primary" })}>
+              <Plus aria-hidden="true" className="h-3.5 w-3.5" />
               {t("monitors.new")}
             </Link>
           ) : null
         }
       />
 
+      {!pagination.isLoading && !pagination.isError ? (
+        <section className="mb-4 grid gap-px border border-slate-200 bg-slate-200 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="bg-white p-3">
+            <p className="label-ui">{t("overview.total")}</p>
+            <p className="metric-value mt-2 text-slate-900">
+              {String(monitors.length).padStart(2, "0")}
+            </p>
+          </div>
+          {monitorStatuses.map((status) => (
+            <div key={status} className="bg-white p-3">
+              <p className="label-ui">{t(statusKey(status))}</p>
+              <p className={cn("metric-value mt-2", statusTone[status])}>
+                {String(monitors.filter((monitor) => (monitor.state?.status ?? "unknown") === status).length).padStart(2, "0")}
+              </p>
+            </div>
+          ))}
+        </section>
+      ) : null}
+
       <Card className="mb-4">
-        <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-5">
-          <div className="xl:col-span-2">
-            <Label htmlFor="monitor-search">{t("common.search")}</Label>
-            <Input
-              id="monitor-search"
-              type="search"
-              className="mt-1"
-              placeholder={t("monitors.searchPlaceholder")}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
+        <CardHeader>
+          <CardTitle>{t("monitors.filters")}</CardTitle>
+          <span className="meta-text">
+            {String(monitors.length).padStart(2, "0")} / {String(pagination.items.length).padStart(2, "0")}
+          </span>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="grid gap-px bg-slate-200 sm:grid-cols-2 xl:grid-cols-5">
+            <FilterField label={t("common.search")} htmlFor="monitor-search" className="sm:col-span-2">
+              <Input
+                id="monitor-search"
+                type="search"
+                className="text-xs"
+                placeholder={t("monitors.searchPlaceholder")}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </FilterField>
+            <FilterField label={t("monitors.filterGroup")} htmlFor="filter-group">
+              <Select
+                id="filter-group"
+                className="text-xs"
+                value={groupFilter}
+                onChange={(event) => setGroupFilter(event.target.value)}
+              >
+                <option value="">{t("monitors.allGroups")}</option>
+                {(groupsQuery.data?.items ?? []).map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.name}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label={t("monitors.filterType")} htmlFor="filter-type">
+              <Select
+                id="filter-type"
+                className="text-xs"
+                value={typeFilter}
+                onChange={(event) => setTypeFilter(event.target.value)}
+              >
+                <option value="">{t("monitors.allTypes")}</option>
+                {monitorTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {type.toUpperCase()}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label={t("monitors.filterStatus")} htmlFor="filter-status">
+              <Select
+                id="filter-status"
+                className="text-xs"
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+              >
+                <option value="">{t("monitors.allStatuses")}</option>
+                {monitorStatuses.map((status) => (
+                  <option key={status} value={status}>
+                    {t(statusKey(status))}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label={t("monitors.tags")} htmlFor="filter-tags" className="sm:col-span-2">
+              <Input
+                id="filter-tags"
+                className="text-xs"
+                value={tagFilter}
+                onChange={(event) => setTagFilter(event.target.value)}
+              />
+            </FilterField>
           </div>
-          <div>
-            <Label htmlFor="filter-group">{t("monitors.filterGroup")}</Label>
-            <Select
-              id="filter-group"
-              className="mt-1"
-              value={groupFilter}
-              onChange={(event) => setGroupFilter(event.target.value)}
-            >
-              <option value="">{t("monitors.allGroups")}</option>
-              {(groupsQuery.data?.items ?? []).map((group) => (
-                <option key={group.id} value={group.id}>
-                  {group.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div>
-            <Label htmlFor="filter-type">{t("monitors.filterType")}</Label>
-            <Select
-              id="filter-type"
-              className="mt-1"
-              value={typeFilter}
-              onChange={(event) => setTypeFilter(event.target.value)}
-            >
-              <option value="">{t("monitors.allTypes")}</option>
-              {monitorTypes.map((type) => (
-                <option key={type} value={type}>
-                  {type.toUpperCase()}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div>
-            <Label htmlFor="filter-status">{t("monitors.filterStatus")}</Label>
-            <Select
-              id="filter-status"
-              className="mt-1"
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-            >
-              <option value="">{t("monitors.allStatuses")}</option>
-              {monitorStatuses.map((status) => (
-                <option key={status} value={status}>
-                  {t(statusKey(status))}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div className="xl:col-span-2">
-            <Label htmlFor="filter-tags">{t("monitors.tags")}</Label>
-            <Input
-              id="filter-tags"
-              className="mt-1"
-              value={tagFilter}
-              onChange={(event) => setTagFilter(event.target.value)}
-            />
-          </div>
-        </div>
+        </CardContent>
       </Card>
 
       <Card>
         {pagination.isLoading ? (
-          <TableSkeleton label={t("common.loading")} />
+          <TableSkeleton label={t("common.loading")} rows={6} columns={7} />
         ) : pagination.isError ? (
           <div className="p-4">
             <ErrorState
@@ -203,10 +234,7 @@ export function MonitorsPage() {
             description={t("monitors.emptyHint")}
             action={
               canWrite ? (
-                <Link
-                  to="/monitors/new"
-                  className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                >
+                <Link to="/monitors/new" className={buttonVariants({ variant: "primary" })}>
                   {t("monitors.new")}
                 </Link>
               ) : null
@@ -234,31 +262,33 @@ export function MonitorsPage() {
                     <TableCell>
                       <Link
                         to={`/monitors/${monitor.id}`}
-                        className="font-medium text-slate-900 hover:underline"
+                        className="text-xs font-semibold text-slate-900 hover:text-sky-700"
                       >
                         {monitor.name}
                       </Link>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                      <div className="meta-text mt-1 flex flex-wrap gap-x-3 gap-y-1">
                         <span>{t("monitors.intervalValue", { seconds: monitor.interval_seconds })}</span>
-                        {monitor.enabled ? null : (
-                          <Badge variant="outline">{t("common.disabled")}</Badge>
-                        )}
                         {monitor.tags?.length ? <span>{joinTags(monitor.tags)}</span> : null}
                       </div>
+                      {monitor.enabled ? null : (
+                        <Badge variant="outline" className="mt-1">
+                          {t("common.disabled")}
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell>
                       <Badge variant="info">{monitor.type.toUpperCase()}</Badge>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-xs text-slate-600">
                       {monitor.group_id ? (groupsById.get(monitor.group_id) ?? "—") : "—"}
                     </TableCell>
                     <TableCell>
                       <StatusBadge status={status} label={t(statusKey(status))} />
                     </TableCell>
-                    <TableCell className="tabular-nums">
+                    <TableCell className="text-xs tabular-nums">
                       {formatLatency(monitor.state?.last_latency_ms, localeTag)}
                     </TableCell>
-                    <TableCell className="text-xs text-slate-500">
+                    <TableCell className="meta-text">
                       {monitor.state?.last_checked_at
                         ? formatDateTime(monitor.state.last_checked_at, localeTag)
                         : t("monitorDetail.notChecked")}
@@ -268,35 +298,35 @@ export function MonitorsPage() {
                         {canWrite ? (
                           <Button
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             onClick={() => checkMutation.mutate(monitor.id)}
                             disabled={isChecking}
                             aria-label={t("monitors.runCheck")}
                           >
                             {isChecking ? (
-                              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+                              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
                             ) : (
-                              <Check aria-hidden="true" className="h-4 w-4" />
+                              <Check aria-hidden="true" className="h-3.5 w-3.5" />
                             )}
                           </Button>
                         ) : null}
                         {canWrite ? (
                           <Link
                             to={`/monitors/${monitor.id}/edit`}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100"
+                            className={buttonVariants({ variant: "ghost", size: "icon" })}
                             aria-label={t("monitors.edit")}
                           >
-                            <Pencil aria-hidden="true" className="h-4 w-4" />
+                            <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
                           </Link>
                         ) : null}
                         {canWrite ? (
                           <Button
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             onClick={() => setDeleteTarget(monitor)}
                             aria-label={t("common.delete")}
                           >
-                            <Trash2 aria-hidden="true" className="h-4 w-4 text-rose-600" />
+                            <Trash2 aria-hidden="true" className="h-3.5 w-3.5 text-rose-600" />
                           </Button>
                         ) : null}
                       </div>
@@ -309,8 +339,10 @@ export function MonitorsPage() {
         )}
 
         {!pagination.isLoading && !pagination.isError && monitors.length > 0 ? (
-          <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-sm">
-            <span className="text-xs text-slate-500">{pagination.pageIndex + 1}</span>
+          <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3">
+            <span className="meta-text">
+              PAGE {pagination.pageIndex + 1} · {String(monitors.length).padStart(2, "0")} ROWS
+            </span>
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
@@ -347,6 +379,25 @@ export function MonitorsPage() {
         }}
         isPending={deleteMutation.isPending}
       />
+    </div>
+  );
+}
+
+function FilterField({
+  label,
+  htmlFor,
+  className,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn("bg-white p-3", className)}>
+      <Label htmlFor={htmlFor}>{label}</Label>
+      {children}
     </div>
   );
 }

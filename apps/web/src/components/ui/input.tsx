@@ -33,13 +33,13 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
 Select.displayName = "Select";
 
 export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElement>) {
-  return <label className={cn("label-mono mb-1.5", className)} {...props} />;
+  return <label className={cn("label-ui mb-1.5", className)} {...props} />;
 }
 
 export function FieldError({ id, children }: { id?: string; children?: ReactNode }) {
   if (!children) return null;
   return (
-    <p id={id} className="mt-1 font-mono text-xs text-rose-700" role="alert">
+    <p id={id} className="mt-1 text-xs text-rose-700" role="alert">
       {children}
     </p>
   );
@@ -48,7 +48,7 @@ export function FieldError({ id, children }: { id?: string; children?: ReactNode
 export function FieldHint({ id, children }: { id?: string; children?: ReactNode }) {
   if (!children) return null;
   return (
-    <p id={id} className="tech-meta mt-1">
+    <p id={id} className="meta-text mt-1">
       {children}
     </p>
   );

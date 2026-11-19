@@ -152,7 +152,7 @@ export function MonitorDetailPage() {
 
       <div className="grid gap-px border border-slate-200 bg-slate-200 sm:grid-cols-2 xl:grid-cols-4">
         <div className="bg-white p-4">
-          <p className="label-mono">{t("monitorDetail.currentState")}</p>
+          <p className="label-ui">{t("monitorDetail.currentState")}</p>
           <div className="mt-2">
             <StatusBadge status={status} label={t(statusKey(status))} />
           </div>
@@ -185,7 +185,7 @@ export function MonitorDetailPage() {
         <Card>
           <CardHeader>
             <CardTitle>{t("monitorDetail.responseHistory")}</CardTitle>
-            <span className="tech-meta">{results.length} SAMPLES</span>
+            <span className="meta-text">{results.length} SAMPLES</span>
           </CardHeader>
           <CardContent>
             {resultsQuery.isLoading ? (
@@ -201,7 +201,7 @@ export function MonitorDetailPage() {
         <Card>
           <CardHeader>
             <CardTitle>{t("monitorDetail.uptimeTitle")}</CardTitle>
-            <span className="tech-meta">90D</span>
+            <span className="meta-text">90D</span>
           </CardHeader>
           <CardContent>
             {uptimeQuery.isLoading ? (
@@ -235,11 +235,11 @@ export function MonitorDetailPage() {
                     );
                   })}
                 </div>
-                <div className="tech-meta mt-2 flex items-center justify-between">
+                <div className="meta-text mt-2 flex items-center justify-between">
                   <span>{formatDate(uptime[0]?.day, localeTag)}</span>
                   <span>{formatDate(uptime[uptime.length - 1]?.day, localeTag)}</span>
                 </div>
-                <p className="tech-meta mt-4">{t("monitorDetail.uptimeSubtitle")}</p>
+                <p className="meta-text mt-4">{t("monitorDetail.uptimeSubtitle")}</p>
               </>
             )}
           </CardContent>
@@ -249,7 +249,7 @@ export function MonitorDetailPage() {
       <Card className="mt-4">
         <CardHeader>
           <CardTitle>{t("monitorDetail.transitions")}</CardTitle>
-          <span className="tech-meta">{String(transitions.length).padStart(2, "0")}</span>
+          <span className="meta-text">{String(transitions.length).padStart(2, "0")}</span>
         </CardHeader>
         <CardContent className="p-0">
           {transitions.length === 0 ? (
@@ -258,11 +258,11 @@ export function MonitorDetailPage() {
             <ul className="divide-y divide-slate-200">
               {transitions.map((result) => (
                 <li key={result.id} className="grid grid-cols-[auto_1fr_auto] items-center gap-4 px-4 py-2.5">
-                  <span className="tech-meta w-20">{formatDateTime(result.checked_at, localeTag)}</span>
-                  <span className="font-mono text-xs uppercase text-slate-800">
+                  <span className="meta-text w-20">{formatDateTime(result.checked_at, localeTag)}</span>
+                  <span className="text-xs uppercase text-slate-800">
                     {result.status === "up" ? "→ STABLE" : result.status.toUpperCase()}
                   </span>
-                  <span className="tech-meta">{formatLatency(result.latency_ms, localeTag)}</span>
+                  <span className="meta-text">{formatLatency(result.latency_ms, localeTag)}</span>
                 </li>
               ))}
             </ul>
@@ -273,7 +273,7 @@ export function MonitorDetailPage() {
       <Card className="mt-4">
         <CardHeader>
           <CardTitle>{t("monitorDetail.resultsTitle")}</CardTitle>
-          <span className="tech-meta">{results.length}</span>
+          <span className="meta-text">{results.length}</span>
         </CardHeader>
         {resultsQuery.isLoading ? (
           <TableSkeleton label={t("common.loading")} />
@@ -301,16 +301,16 @@ export function MonitorDetailPage() {
             <TableBody>
               {[...results].reverse().map((result) => (
                 <TableRow key={result.id}>
-                  <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums">
+                  <TableCell className="whitespace-nowrap text-xs tabular-nums">
                     {formatDateTime(result.checked_at, localeTag)}
                   </TableCell>
                   <TableCell>
                     <StatusBadge status={result.status} label={t(statusKey(result.status))} />
                   </TableCell>
-                  <TableCell className="font-mono text-xs tabular-nums">
+                  <TableCell className="text-xs tabular-nums">
                     {httpCode(result) ?? "—"}
                   </TableCell>
-                  <TableCell className="font-mono text-xs tabular-nums">
+                  <TableCell className="text-xs tabular-nums">
                     {formatLatency(result.latency_ms, localeTag)}
                   </TableCell>
                   <TableCell className="max-w-md text-xs text-slate-600">
@@ -336,7 +336,7 @@ export function MonitorDetailPage() {
       <Card className="mt-4">
         <CardHeader>
           <CardTitle>{t("monitorDetail.configuration")}</CardTitle>
-          <span className="tech-meta">JSON</span>
+          <span className="meta-text">JSON</span>
         </CardHeader>
         <CardContent>
           <pre className="max-h-72 overflow-auto border border-slate-200 bg-slate-50 p-3 text-xs">
@@ -362,8 +362,8 @@ export function MonitorDetailPage() {
 function Meta({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="label-mono">{label}</p>
-      <p className="mt-0.5 font-mono text-xs text-slate-900">{value}</p>
+      <p className="label-ui">{label}</p>
+      <p className="mt-0.5 text-xs text-slate-900">{value}</p>
     </div>
   );
 }
@@ -371,8 +371,8 @@ function Meta({ label, value }: { label: string; value: string }) {
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-white p-4">
-      <p className="label-mono">{label}</p>
-      <p className="mt-2 font-mono text-sm font-semibold tabular-nums text-slate-900">{value}</p>
+      <p className="label-ui">{label}</p>
+      <p className="mt-2 text-sm font-semibold tabular-nums text-slate-900">{value}</p>
     </div>
   );
 }
@@ -430,7 +430,7 @@ function LatencyChart({ results, label, localeTag }: { results: CheckResult[]; l
           vectorEffect="non-scaling-stroke"
         />
       </svg>
-      <div className="tech-meta mt-2 flex items-center justify-between">
+      <div className="meta-text mt-2 flex items-center justify-between">
         <span>{formatDate(results[0]?.checked_at, localeTag)}</span>
         <span>MIN {min}MS / MAX {max}MS</span>
         <span>{formatDate(results[results.length - 1]?.checked_at, localeTag)}</span>

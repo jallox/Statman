@@ -509,6 +509,29 @@ Añade una entrada al terminar tu tarea:
   - Deuda previa sin cambios: rate limit de login, documentar `role`/`permissions` en `SessionInfo`,
     lint de Go.
 
+### 2026-11-19 ajustes de ancho y densidad tipográfica — done
+- Entregado:
+  - `apps/web/src/components/layout/app-shell.tsx`: el workspace ya no tiene `max-w-[1680px]`;
+    dashboard y vistas interiores ocupan todo el ancho disponible.
+  - `apps/web/src/features/monitors/monitors-page.tsx`: franja de estado derivada de las filas
+    visibles, panel de filtros modular, tabla densa con acción icon-only y paginación técnica.
+  - `apps/web/src/index.css`: `label-mono` → `label-ui` y `tech-meta` → `meta-text`, ahora en sans;
+    `metric-value` también usa sans con `tabular-nums`.
+  - Reducción de monospace de 99 a 12 usos: se conserva solo en logotipos, editores JSON, tokens y
+    identificadores técnicos (slug, IP, resource ID).
+  - `apps/web/src/lib/i18n.tsx`: nueva clave `monitors.filters` en `en`/`es`.
+- Comandos ejecutados:
+  - `pnpm --dir apps/web test` → 11/11; `pnpm --dir apps/web build` → OK.
+  - `pnpm --dir tests/e2e test` → 5 pass + 1 skipped (viewer sin credenciales), con
+    `STATMAN_E2E_STATUS_SLUG=demo` y DB local.
+  - `go build ./...`, `go test ./...`, `go vet ./...` → OK.
+- Decisiones dentro del scope:
+  - No se modificaron contratos, esquema ni variables de entorno.
+  - La franja de estado de monitores usa el conjunto filtrado visible, no un agregado global, para no
+    contradecir la paginación del listado.
+- Handoff:
+  - Sin deuda nueva; sigue pendiente el e2e de viewer con credenciales reales.
+
 ## 6. Notas del orquestador
 
 - Olas y dependencias: ver `README.md` §5.
