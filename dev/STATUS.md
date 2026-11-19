@@ -16,9 +16,9 @@
 | `scheduler-status` | 1 | `done` | River scheduler/worker, manual runner, state engine, uptime, retention job + tests | River migrations must run at startup; audit-log retention pending contract |
 | `frontend` | 1 | `done` | Vite/React/TS dashboard, dynamic HTTP/TCP/ICMP forms, pages, tests | OpenAPI `SessionInfo` vs `/auth/me` mismatch; 5 lint warnings (react-refresh) |
 | `statuspage` | 1 | `done` | SSR handler, templates/CSS embebidos, JSON público, caché TTL, seguridad y golden tests | Incidencias/mantenimientos se renderizan vacíos (sin puerto de dominio) |
-| `qa` | 1 | `done` | Harness público, integración (14 tests), contrato OpenAPI, e2e Playwright, k6 y README | Integración/e2e skipped: Docker no disponible en Windows; ejecutar en WSL |
+| `qa` | 1 | `done` | Harness público, integración (14 tests), contrato OpenAPI, e2e Playwright, k6 y README | Integración 14/14 y e2e 5 pass + 1 skipped (viewer) verificados en WSL/Docker; ver handoff 2026-11-19 |
 | `api` (handlers) | 2 | `done` | Router chi, middleware, DTOs, handlers de todos los recursos, SSE 501, tests | Ruteo manual con tipos oapi; rate limit y auditoría de tokens pendientes |
-| `backend-core` (wiring) | 2 | `done` | Composición completa: stores, checkers con SSRF, auth, runner, River + retención, API chi, SPA y apagado ordenado | River migrations al arrancar; rol `api`/`worker` respetado |
+| `backend-core` (wiring) | 2 | `done` | Composición completa: stores, checkers con SSRF, auth, runner, River + retención, API chi, SPA y apagado ordenado | Compose verificado en WSL (migraciones, River, login, monitor, check, status page); rol `api`/`worker` respetado |
 | `frontend` (datos reales) | 2 | `pending` | — | — |
 | `statuspage` (datos reales) | 2 | `pending` | — | — |
 | `master` | 3 | `pending` | — | — |
@@ -395,6 +395,31 @@ Añade una entrada al terminar tu tarea:
 - Riesgos / deuda:
   - `GET /events` sigue devolviendo 501 (no hay event bus en MVP).
   - Rate limit y auditoría de tokens siguen pendientes.
+
+### 2026-11-19 verificación de despliegue — done
+- Entregado:
+  - Compose levantado en WSL (`STATMAN_HTTP_PORT=18080`, `STATMAN_POSTGRES_PORT=15432`) con
+    migraciones goose v2, River y seed admin; login, `/auth/me`, creación de monitor HTTP,
+    check manual (up, ~61 ms), resultados y status page SSR/JSON verificados.
+  - Scheduler real: `check_results` crece y los jobs `schedule_tick`/`check_monitor` completan.
+  - Integración: 14/14 con testcontainers (`TESTCONTAINERS_*` en WSL root), ~37 s.
+  - E2E Playwright: 5 pass + 1 skipped (viewer sin credenciales), incluido logout y status page.
+- Comandos ejecutados:
+  - `go test ./...`, `go vet ./...`, `go test -tags=integration ./tests/integration` → OK.
+  - `pnpm --dir apps/web test` (10/10), `pnpm --dir apps/web lint` (0 errores, 5 warnings),
+    `pnpm --dir apps/web build`, `pnpm --dir tests/e2e test` → OK.
+- Decisiones dentro del scope:
+  - Corregido `qa.NewEmptyRegistry()` para no duplicar checkers y el test RBAC para cerrar sesión
+    antes del 401.
+  - E2E usa locators por rol (`/^URL/`) porque el label accesible es `URL (Required)`.
+  - Logout limpia la caché de auth con `setQueryData(null)` y navega a `/login`; evita el estado
+    obsoleto que dejaba la sesión visible.
+- Handoff:
+  - `master`: revisión final. Queda deuda conocida (rate limit, `GET /events` 501, auditoría de
+    tokens, `SessionInfo` vs `/auth/me`, lint de Go) y el test viewer e2e si se aportan credenciales.
+- Riesgos / deuda:
+  - WSL apaga la distro por inactividad y detiene Docker/Postgres; para e2e mantener una sesión
+    viva (`wsl -u root -- sleep infinity`) o ejecutar el stack dentro de WSL.
 
 ## 6. Notas del orquestador
 
