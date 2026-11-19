@@ -75,6 +75,24 @@ Formato:
 - Decisión del master: approved (user corrected the UI and selected UI-only scope).
   - Future direction: host metrics belong to a dedicated `host` monitor type with daemon push ingestion.
 
+### 2026-11-19 master — quiet infrastructure console visual direction
+- Qué:
+  - Supersede the exaggerated Digital Brutalism presentation with a compact, restrained developer-console visual system inspired by Bast.sh's density and hierarchy, without copying its branding, layout or components.
+  - Internal dashboard: compact sidebar, clear page headers, small inline metrics, tables and lists as primary content, detail rows instead of stacked cards, subtle status indicators and sentence-case copy.
+  - Public status page: separate centered editorial experience with compact header, prominent overall status and message, scannable service list, readable incident timeline and subtle footer.
+  - Typography: sentence case everywhere; monospace only for response times, IPs, timestamps, identifiers, HTTP codes and numeric monitoring data.
+  - Preserve every route, data structure, API contract and interaction. No new dependencies.
+- Por qué:
+  - The user explicitly rejected the current design as too exaggerated, decorative and AI-generated.
+  - The product is a daily-use infrastructure tool; clarity and information density matter more than marketing-style presentation.
+- Impacto:
+  - Presentation-only changes in `apps/web/**` and `apps/server/internal/statuspage/**`, plus `dev/STATUS.md` handoff.
+  - Golden HTML fixtures and focused frontend/statuspage tests may need updates for structural changes.
+  - No OpenAPI, database schema, environment variables or domain type changes.
+- Alternativa:
+  - Keep the approved Digital Brutalism system and only tune CSS; rejected because the user requested composition-level refinement, not a color pass.
+- Decisión del master: approved (user requested this visual direction explicitly in this session).
+
 ## 3. Decisiones registradas
 
 | Fecha | Decisión | Motivo |
