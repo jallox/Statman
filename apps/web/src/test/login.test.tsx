@@ -18,17 +18,23 @@ const session = {
   },
   csrf_token: "csrf-token",
   expires_at: "2026-12-31T00:00:00Z",
+  role: { id: "22222222-2222-2222-2222-222222222222", name: "owner", permissions: ["*"] },
+  permissions: ["*"],
 };
 
 describe("login flow", () => {
   it("signs in and lands on the overview", async () => {
+    let signedIn = false;
     const fetchMock = stubFetch((input, init) => {
       const url = String(input);
       const method = init?.method ?? "GET";
       if (url.endsWith(`${API_BASE_PATH}/auth/me`)) {
-        return problemResponse(401, { title: "Unauthorized" });
+        return signedIn
+          ? jsonResponse(session)
+          : problemResponse(401, { title: "Unauthorized" });
       }
       if (url.endsWith(`${API_BASE_PATH}/auth/login`) && method === "POST") {
+        signedIn = true;
         return jsonResponse(session);
       }
       if (url.includes(`${API_BASE_PATH}/monitors`) && method === "GET") {

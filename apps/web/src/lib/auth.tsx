@@ -74,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const payload = await api.auth.login({ email, password });
       setCsrfToken(payload.csrf_token);
       queryClient.setQueryData(AUTH_QUERY_KEY, payload);
+      await queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
     },
     [queryClient],
   );
