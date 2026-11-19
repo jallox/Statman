@@ -13,11 +13,11 @@
   }
 
   body {
-    @apply bg-slate-100 font-sans text-slate-900 antialiased;
+    @apply bg-slate-50 font-sans text-sm text-slate-900 antialiased;
   }
 
   :focus-visible {
-    @apply outline-none ring-2 ring-sky-600 ring-offset-2 ring-offset-slate-100;
+    @apply outline-none ring-2 ring-sky-600 ring-offset-2 ring-offset-slate-50;
   }
 
   ::selection {
@@ -27,7 +27,7 @@
 
 @layer components {
   .label-ui {
-    @apply font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500;
+    @apply text-xs font-medium text-slate-500;
   }
 
   .panel {
@@ -35,15 +35,15 @@
   }
 
   .panel-header {
-    @apply flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3;
+    @apply flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-2.5;
   }
 
   .metric-value {
-    @apply font-sans text-2xl font-semibold tabular-nums tracking-tight text-slate-900;
+    @apply text-xl font-semibold tabular-nums text-slate-900;
   }
 
   .meta-text {
-    @apply font-sans text-xs tabular-nums text-slate-500;
+    @apply text-xs tabular-nums text-slate-500;
   }
 }
 

@@ -37,15 +37,23 @@ const adminItems: NavItem[] = [
   { to: "/settings", labelKey: "nav.settings", icon: Settings, permission: "settings:read" },
 ];
 
-function NavGroup({ items, label, onNavigate }: { items: NavItem[]; label: string; onNavigate: () => void }) {
+function NavGroup({
+  items,
+  label,
+  onNavigate,
+}: {
+  items: NavItem[];
+  label: string;
+  onNavigate: () => void;
+}) {
   const { t } = useI18n();
   const { hasPermission } = useAuth();
   const visible = items.filter((item) => !item.permission || hasPermission(item.permission));
   if (visible.length === 0) return null;
 
   return (
-    <div className="mb-6">
-      <p className="label-ui mb-2 px-3">{label}</p>
+    <div className="mb-5">
+      <p className="label-ui mb-1.5 px-3">{label}</p>
       <nav aria-label={t("nav.main")} className="flex flex-col">
         {visible.map((item) => {
           const Icon = item.icon;
@@ -57,14 +65,14 @@ function NavGroup({ items, label, onNavigate }: { items: NavItem[]; label: strin
               onClick={onNavigate}
               className={({ isActive }) =>
                 cn(
-                  "flex items-center gap-3 border-l-2 px-3 py-2 text-xs font-semibold uppercase tracking-[0.1em] transition-colors",
+                  "flex items-center gap-2.5 border-l-2 px-3 py-1.5 text-[13px] font-medium transition-colors",
                   isActive
-                    ? "border-sky-500 bg-slate-900 text-white"
-                    : "border-transparent text-slate-600 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900",
+                    ? "border-sky-600 bg-slate-100 text-slate-900"
+                    : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900",
                 )
               }
             >
-              <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <Icon aria-hidden="true" className="size-4 shrink-0 text-slate-400" />
               {t(item.labelKey)}
             </NavLink>
           );
@@ -82,68 +90,59 @@ export function AppShell() {
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div className="min-h-dvh bg-slate-50">
       <a
         href="#main-content"
-        className="sr-only border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50"
+        className="sr-only border border-slate-300 bg-white px-3 py-2 text-[13px] font-medium text-slate-900 focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50"
       >
         {t("nav.main")}
       </a>
 
-      <div className="flex min-h-screen w-full">
-        <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
+      <div className="flex min-h-dvh w-full">
+        <aside className="hidden w-56 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
           <Brand />
-          <div className="flex-1 px-3 py-6">
-            <NavGroup items={monitoringItems} label="Monitoring" onNavigate={closeMenu} />
-            <NavGroup items={adminItems} label="Administration" onNavigate={closeMenu} />
+          <div className="flex-1 px-3 py-5">
+            <NavGroup items={monitoringItems} label={t("nav.monitoring")} onNavigate={closeMenu} />
+            <NavGroup items={adminItems} label={t("nav.administration")} onNavigate={closeMenu} />
           </div>
           <LanguageSelect />
-          <div className="border-t border-slate-200 px-4 py-3">
-            <p className="meta-text">BUILD · MVP</p>
-            <p className="meta-text">REGION · LOCAL</p>
-          </div>
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 lg:px-8">
-            <div className="flex items-center gap-3 lg:hidden">
+          <header className="flex h-12 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 lg:px-6">
+            <div className="flex items-center gap-2 lg:hidden">
               <button
                 type="button"
                 onClick={() => setMenuOpen((open) => !open)}
-                className="border border-slate-300 p-2 text-slate-700 hover:bg-slate-100"
+                className="border border-slate-300 p-1.5 text-slate-700 hover:bg-slate-50"
                 aria-expanded={menuOpen}
                 aria-label={menuOpen ? t("nav.closeMenu") : t("nav.openMenu")}
               >
                 {menuOpen ? (
-                  <X aria-hidden="true" className="h-4 w-4" />
+                  <X aria-hidden="true" className="size-4" />
                 ) : (
-                  <Menu aria-hidden="true" className="h-4 w-4" />
+                  <Menu aria-hidden="true" className="size-4" />
                 )}
               </button>
               <Brand compact />
             </div>
 
-            <div className="hidden items-center gap-3 lg:flex">
-              <span className="h-2 w-2 bg-sky-600" aria-hidden="true" />
-              <p className="label-ui">Operations console</p>
-            </div>
+            <p className="hidden text-[13px] text-slate-500 lg:block">{t("nav.console")}</p>
 
-            <div className="ml-auto flex items-center gap-4">
+            <div className="ml-auto flex items-center gap-3">
               <div className="hidden text-right sm:block">
-                <p className="text-xs font-semibold text-slate-900">
-                  {user?.name}
-                </p>
+                <p className="text-[13px] font-medium text-slate-900">{user?.name}</p>
                 <p className="meta-text">
                   {user?.email}
-                  {role ? ` / ${role}` : ""}
+                  {role ? ` · ${role}` : ""}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => void logout().then(() => navigate("/login"))}
-                className="inline-flex items-center gap-2 border border-slate-300 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-700 hover:border-slate-400 hover:bg-slate-100"
+                className="inline-flex items-center gap-1.5 border border-slate-300 px-2.5 py-1 text-[13px] font-medium text-slate-600 hover:bg-slate-50"
               >
-                <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
+                <LogOut aria-hidden="true" className="size-3.5" />
                 {t("nav.signOut")}
               </button>
             </div>
@@ -151,15 +150,15 @@ export function AppShell() {
 
           {menuOpen ? (
             <div className="border-b border-slate-200 bg-white px-3 py-4 lg:hidden">
-              <NavGroup items={monitoringItems} label="Monitoring" onNavigate={closeMenu} />
-              <NavGroup items={adminItems} label="Administration" onNavigate={closeMenu} />
+              <NavGroup items={monitoringItems} label={t("nav.monitoring")} onNavigate={closeMenu} />
+              <NavGroup items={adminItems} label={t("nav.administration")} onNavigate={closeMenu} />
               <div className="border-t border-slate-200 pt-3">
                 <LanguageSelect />
               </div>
             </div>
           ) : null}
 
-          <main id="main-content" className="flex-1 px-4 py-6 lg:px-8">
+          <main id="main-content" className="min-w-0 flex-1 px-4 py-5 lg:px-6">
             <Outlet />
           </main>
         </div>
@@ -171,22 +170,19 @@ export function AppShell() {
 function Brand({ compact = false }: { compact?: boolean }) {
   const { t } = useI18n();
   return (
-    <div className={cn("flex items-center gap-3 border-b border-slate-200", compact ? "px-0 py-2" : "px-4 py-4")}>
-      <span className="flex h-9 w-9 items-center justify-center bg-sky-600 font-mono text-sm font-bold tracking-tight text-white">
+    <div
+      className={cn(
+        "flex items-center gap-2.5 border-b border-slate-200",
+        compact ? "px-0 py-1.5" : "px-4 py-3.5",
+      )}
+    >
+      <span className="flex size-8 items-center justify-center border border-slate-300 bg-white font-mono text-xs font-semibold text-slate-700">
         SM
       </span>
-      {!compact ? (
-        <div className="min-w-0">
-          <p className="text-sm font-bold uppercase tracking-[0.16em] text-slate-900">
-            {t("app.name")}
-          </p>
-          <p className="meta-text truncate">{t("app.tagline")}</p>
-        </div>
-      ) : (
-        <p className="text-sm font-bold uppercase tracking-[0.16em] text-slate-900">
-          {t("app.name")}
-        </p>
-      )}
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-slate-900">{t("app.name")}</p>
+        {!compact ? <p className="meta-text truncate">{t("app.tagline")}</p> : null}
+      </div>
     </div>
   );
 }
@@ -199,7 +195,7 @@ function LanguageSelect() {
       <select
         value={locale}
         onChange={(event) => setLocale(event.target.value === "es" ? "es" : "en")}
-        className="mt-1.5 block w-full border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900"
+        className="mt-1.5 block w-full border border-slate-300 bg-white px-2 py-1.5 text-[13px] text-slate-900"
       >
         <option value="en">{t("common.languageEnglish")}</option>
         <option value="es">{t("common.languageSpanish")}</option>

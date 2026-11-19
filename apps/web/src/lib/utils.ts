@@ -57,7 +57,7 @@ export function joinTags(tags: string[] | null | undefined): string {
 export function uptimeTone(pct: number, totalChecks: number): string {
   if (totalChecks === 0) return "bg-slate-200";
   if (pct >= 99.9) return "bg-emerald-500";
-  if (pct >= 99) return "bg-lime-500";
+  if (pct >= 99) return "bg-emerald-400";
   if (pct >= 95) return "bg-amber-500";
   return "bg-rose-500";
 }

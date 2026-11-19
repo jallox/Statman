@@ -105,7 +105,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               key={toast.id}
               role="status"
               className={cn(
-                "pointer-events-auto flex items-start gap-3 border border-l-4 px-4 py-3 animate-slide-up",
+                "pointer-events-auto flex items-start gap-3 border border-l-4 px-4 py-3",
                 toneStyles[tone],
               )}
             >
@@ -119,7 +119,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => dismiss(toast.id)}
-                className="rounded p-0.5 opacity-70 hover:opacity-100"
+                className="p-0.5 opacity-70 hover:opacity-100"
                 aria-label={t("common.close")}
               >
                 <X aria-hidden="true" className="h-3.5 w-3.5" />

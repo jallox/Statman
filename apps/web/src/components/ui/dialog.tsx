@@ -23,14 +23,14 @@ export function DialogContent({
   const { t } = useI18n();
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-slate-900/60 data-[state=open]:animate-fade-in" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-slate-900/50" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 border border-slate-300 bg-white p-5 data-[state=open]:animate-slide-up",
+          "fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 border border-slate-200 bg-white p-4",
           className,
         )}
       >
-        <DialogPrimitive.Title className="text-sm font-semibold uppercase tracking-[0.14em] text-slate-900">
+        <DialogPrimitive.Title className="text-sm font-semibold text-slate-900">
           {title}
         </DialogPrimitive.Title>
         {description ? (
@@ -43,7 +43,7 @@ export function DialogContent({
           className="absolute right-3 top-3 p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
           aria-label={t("common.close")}
         >
-          <X aria-hidden="true" className="h-4 w-4" />
+          <X aria-hidden="true" className="size-4" />
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
