@@ -320,7 +320,7 @@ summary:focus-visible {
   display: flex;
   align-items: stretch;
   gap: 1px;
-  height: 8px;
+  height: 14px;
   margin-top: 0.75rem;
   background: var(--bar-empty);
 }

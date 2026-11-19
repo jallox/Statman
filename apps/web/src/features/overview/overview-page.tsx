@@ -200,7 +200,7 @@ export function OverviewPage() {
                     >
                       {monitor.name}
                     </Link>
-                    <div className="flex h-2 w-24 gap-px" aria-hidden="true">
+                    <div className="flex h-3.5 w-24 gap-px" aria-hidden="true">
                       {days.map((day) => (
                         <span key={day.day} className={cn("h-full flex-1", uptimeBarClass(day))} />
                       ))}
