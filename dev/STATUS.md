@@ -19,9 +19,9 @@
 | `qa` | 1 | `done` | Harness público, integración (14 tests), contrato OpenAPI, e2e Playwright, k6 y README | Integración 14/14 y e2e 5 pass + 1 skipped (viewer) verificados en WSL/Docker; ver handoff 2026-11-19 |
 | `api` (handlers) | 2 | `done` | Router chi, middleware, DTOs, handlers de todos los recursos, SSE 501, tests | Ruteo manual con tipos oapi; rate limit y auditoría de tokens pendientes |
 | `backend-core` (wiring) | 2 | `done` | Composición completa: stores, checkers con SSRF, auth, runner, River + retención, API chi, SPA y apagado ordenado | Compose verificado en WSL (migraciones, River, login, monitor, check, status page); rol `api`/`worker` respetado |
-| `frontend` (datos reales) | 2 | `pending` | — | — |
-| `statuspage` (datos reales) | 2 | `pending` | — | — |
-| `master` | 3 | `pending` | — | — |
+| `frontend` (datos reales) | 2 | `done` | Dashboard conectado a la API real; login, monitores, checks, resultados/uptime y logout verificados por e2e | 5 warnings react-refresh; deuda de tipos `SessionInfo` vs `/auth/me` |
+| `statuspage` (datos reales) | 2 | `done` | Status page SSR + JSON con datos reales y branding; verificada por smoke y e2e | Incidencias/mantenimientos siguen vacíos (fase 2) |
+| `master` | 3 | `done` | Revisión final de contrato, build, tests, compose y migraciones; ver handoff 2026-11-19 | Rate limit de login y `golangci-lint`/`sqlc` no ejecutados localmente; follow-ups en handoff |
 
 Estados válidos: `pending`, `in_progress`, `done`, `partial`, `blocked`.
 
@@ -420,6 +420,36 @@ Añade una entrada al terminar tu tarea:
 - Riesgos / deuda:
   - WSL apaga la distro por inactividad y detiene Docker/Postgres; para e2e mantener una sesión
     viva (`wsl -u root -- sleep infinity`) o ejecutar el stack dentro de WSL.
+
+### 2026-11-19 master — done
+- Entregado:
+  - Revisión final de contrato/arquitectura, seguridad, build, tests, compose y migraciones.
+  - `dev/STATUS.md` actualizado con el estado real del MVP y los follow-ups.
+- Comandos ejecutados:
+  - `gofmt -l .` (sin salida), `go vet ./...`, `go build ./...`, `go test ./...`,
+    `go test ./tests/contract/...` → OK (build con `GOFLAGS=-buildvcs=false` en WSL root).
+  - `go test -tags=integration ./tests/integration` → 14/14 OK (~37 s, testcontainers en WSL).
+  - `pnpm --dir apps/web test` → 10/10; `pnpm --dir apps/web lint` → 0 errores, 5 warnings;
+    `pnpm --dir apps/web build` → OK; `pnpm --dir tests/e2e test` → 5 pass + 1 skipped.
+  - Compose: `/healthz` 200, `/readyz` 200, login 200 y `/status/smoke-status` 200.
+  - Migraciones en base limpia: `migrate up` (21 tablas) y dos `migrate down` hasta dejar solo
+    `goose_db_version` → OK.
+  - `pkg/checkers` no importa `apps/server/internal/**`; `internal/domain` no importa infraestructura;
+    sin claves privadas ni `.env` versionados.
+- Hallazgos:
+  - Críticos/altos: ninguno.
+  - Medio: rate limit de login no implementado (solo mapeo 429); `SessionInfo` en OpenAPI no
+    documenta `role`/`permissions` que `/auth/me` devuelve.
+  - Bajo: 5 warnings react-refresh; hallazgos de `gosec`/`revive`/`staticcheck` pendientes;
+    `golangci-lint` y `sqlc` no están instalados en el entorno de revisión; test e2e de viewer
+    requiere credenciales.
+- Handoff:
+  - MVP aceptado para la vertical slice actual. Priorizar rate limit de login, completar
+    `SessionInfo` (con propuesta de contrato) y limpiar lint antes de la fase 2.
+  - Arranque: `docker compose -f deploy/docker-compose.yml up --build`; definir
+    `STATMAN_SEED_ADMIN_EMAIL`/`STATMAN_SEED_ADMIN_PASSWORD` y `STATMAN_SESSION_SECRET` reales.
+- Riesgos / deuda:
+  - CI de GitHub no ejecutado en esta sesión; los checks locales equivalentes están verdes.
 
 ## 6. Notas del orquestador
 
