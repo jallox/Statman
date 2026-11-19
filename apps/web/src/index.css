@@ -13,15 +13,37 @@
   }
 
   body {
-    @apply bg-slate-50 text-slate-900;
+    @apply bg-slate-100 font-sans text-slate-900 antialiased;
   }
 
   :focus-visible {
-    @apply outline-none ring-2 ring-slate-500 ring-offset-2 ring-offset-slate-50;
+    @apply outline-none ring-2 ring-sky-600 ring-offset-2 ring-offset-slate-100;
   }
 
   ::selection {
-    @apply bg-slate-900 text-white;
+    @apply bg-sky-600 text-white;
+  }
+}
+
+@layer components {
+  .label-mono {
+    @apply font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-slate-500;
+  }
+
+  .panel {
+    @apply border border-slate-200 bg-white;
+  }
+
+  .panel-header {
+    @apply flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3;
+  }
+
+  .metric-value {
+    @apply font-mono text-2xl font-semibold tabular-nums tracking-tight text-slate-900;
+  }
+
+  .tech-meta {
+    @apply font-mono text-xs tabular-nums text-slate-500;
   }
 }
 

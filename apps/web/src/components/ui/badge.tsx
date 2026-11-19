@@ -3,21 +3,19 @@ import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
+  "inline-flex items-center gap-1.5 border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider",
   {
     variants: {
       variant: {
-        neutral: "bg-slate-100 text-slate-700",
-        success: "bg-emerald-50 text-emerald-700",
-        warning: "bg-amber-50 text-amber-700",
-        danger: "bg-rose-50 text-rose-700",
-        info: "bg-sky-50 text-sky-700",
-        outline: "border border-slate-300 text-slate-700",
+        neutral: "border-slate-300 bg-slate-100 text-slate-700",
+        success: "border-emerald-300 bg-emerald-50 text-emerald-800",
+        warning: "border-amber-300 bg-amber-50 text-amber-800",
+        danger: "border-rose-300 bg-rose-50 text-rose-800",
+        info: "border-sky-300 bg-sky-50 text-sky-800",
+        outline: "border-slate-300 bg-white text-slate-700",
       },
     },
-    defaultVariants: {
-      variant: "neutral",
-    },
+    defaultVariants: { variant: "neutral" },
   },
 );
 

@@ -9,7 +9,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const controlClasses =
-  "block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 disabled:cursor-not-allowed disabled:bg-slate-100 aria-[invalid=true]:border-rose-500";
+  "block w-full border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 disabled:cursor-not-allowed disabled:bg-slate-100 aria-[invalid=true]:border-rose-600";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   ({ className, ...props }, ref) => (
@@ -33,13 +33,13 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
 Select.displayName = "Select";
 
 export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElement>) {
-  return <label className={cn("block text-sm font-medium text-slate-700", className)} {...props} />;
+  return <label className={cn("label-mono mb-1.5", className)} {...props} />;
 }
 
 export function FieldError({ id, children }: { id?: string; children?: ReactNode }) {
   if (!children) return null;
   return (
-    <p id={id} className="mt-1 text-xs font-medium text-rose-600" role="alert">
+    <p id={id} className="mt-1 font-mono text-xs text-rose-700" role="alert">
       {children}
     </p>
   );
@@ -48,7 +48,7 @@ export function FieldError({ id, children }: { id?: string; children?: ReactNode
 export function FieldHint({ id, children }: { id?: string; children?: ReactNode }) {
   if (!children) return null;
   return (
-    <p id={id} className="mt-1 text-xs text-slate-500">
+    <p id={id} className="tech-meta mt-1">
       {children}
     </p>
   );

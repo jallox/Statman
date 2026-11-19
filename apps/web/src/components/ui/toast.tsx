@@ -34,9 +34,9 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 const TOAST_DURATION_MS = 5000;
 
 const toneStyles: Record<ToastTone, string> = {
-  success: "border-emerald-200 bg-emerald-50 text-emerald-900",
-  error: "border-rose-200 bg-rose-50 text-rose-900",
-  info: "border-sky-200 bg-sky-50 text-sky-900",
+  success: "border-l-emerald-600 border-slate-200 bg-white text-emerald-900",
+  error: "border-l-rose-600 border-slate-200 bg-white text-rose-900",
+  info: "border-l-sky-600 border-slate-200 bg-white text-sky-900",
 };
 
 const toneIcons = {
@@ -105,7 +105,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               key={toast.id}
               role="status"
               className={cn(
-                "pointer-events-auto flex items-start gap-3 rounded-lg border px-4 py-3 shadow-lg animate-slide-up",
+                "pointer-events-auto flex items-start gap-3 border border-l-4 px-4 py-3 animate-slide-up",
                 toneStyles[tone],
               )}
             >

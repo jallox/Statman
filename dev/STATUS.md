@@ -478,6 +478,37 @@ Añade una entrada al terminar tu tarea:
   - El stack de verificación `statman-deploy` queda con `STATMAN_COOKIE_SECURE=false` para smoke
     local por HTTP; en producción real debe ser `true` detrás de TLS.
 
+### 2026-11-19 rediseño frontend Digital Brutalism — done
+- Entregado:
+  - `apps/web/tailwind.config.ts` y `apps/web/src/index.css`: paleta neutra `slate`, acento único
+    `sky-600`, semis `emerald`/`amber`/`rose`, bordes 1px, radios 0, sin sombras ni degradados.
+  - `apps/web/src/components/ui/*`: botones, badges, paneles, inputs, tablas, feedback, diálogos y
+    toasts convertidos a superficies planas, densas y cuadradas.
+  - `apps/web/src/components/layout/app-shell.tsx`: sidebar de 240px, navegación agrupada, activo con
+    borde de acento y topbar técnico.
+  - `apps/web/src/features/auth/login-page.tsx`: login dividido con panel operativo y tipografía mono.
+  - `apps/web/src/features/overview/overview-page.tsx`: dashboard denso con health strip, métricas,
+    problemas, latencia y actividad reciente usando solo datos reales.
+  - `apps/web/src/features/monitors/monitor-detail-page.tsx`: histórico de latencia en SVG, barras de
+    uptime, transiciones de estado, código HTTP desde metadata y tabla de resultados densa.
+  - `apps/web/src/lib/i18n.tsx`: nuevas claves `overview.*` y `monitorDetail.*` en `en`/`es`.
+  - `apps/web/src/test/monitor-detail.test.tsx`: test enfocado del gráfico, uptime, transiciones y
+    código HTTP.
+- Comandos ejecutados:
+  - `pnpm --dir apps/web test` → 11/11; `pnpm --dir apps/web build` → OK.
+  - `pnpm --dir tests/e2e test` → 5 pass + 1 skipped (viewer sin credenciales en este entorno),
+    con `STATMAN_E2E_STATUS_SLUG=demo` y DB local.
+  - `go build ./...`, `go test ./...`, `go vet ./...` → OK.
+- Decisiones dentro del scope:
+  - No se añadieron dependencias: los gráficos son SVG/CSS con datos existentes.
+  - No se inventaron incidentes ni eventos: el backend aún no expone esos contratos.
+  - No se modificaron contratos, esquema ni nombres de variables de entorno.
+- Handoff:
+  - Pendiente: ejecutar el e2e de viewer si se aportan credenciales reales y revisión visual en
+    navegador de los estados vacíos/cargando.
+  - Deuda previa sin cambios: rate limit de login, documentar `role`/`permissions` en `SessionInfo`,
+    lint de Go.
+
 ## 6. Notas del orquestador
 
 - Olas y dependencias: ver `README.md` §5.
