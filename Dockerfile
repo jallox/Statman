@@ -4,7 +4,7 @@ FROM node:22-alpine AS web
 ARG PNPM_VERSION=12.5.1
 WORKDIR /src
 RUN corepack enable && corepack prepare "pnpm@${PNPM_VERSION}" --activate
-COPY apps/web/package.json apps/web/pnpm-lock.yaml ./apps/web/
+COPY apps/web/package.json apps/web/pnpm-lock.yaml apps/web/pnpm-workspace.yaml ./apps/web/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm --dir apps/web install --frozen-lockfile
 COPY apps/web ./apps/web
