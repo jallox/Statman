@@ -1047,17 +1047,17 @@ func statusClass(status domain.MonitorStatus) string {
 
 func statusMessage(status domain.MonitorStatus, components int) string {
 	if components == 0 {
-		return "No services are monitored on this page yet."
+		return "No services are monitored on this page yet. Add monitors to this page to view them here"
 	}
 	switch normalizeStatus(status) {
 	case domain.StatusUp:
-		return "All monitored services are operating normally."
+		return "All services are up."
 	case domain.StatusDegraded:
 		return "Some services are reporting degraded performance."
 	case domain.StatusDown:
 		return "Some services are currently unavailable."
 	default:
-		return "Service status is not available yet."
+		return "More data is needed. Come back in a few minutes."
 	}
 }
 

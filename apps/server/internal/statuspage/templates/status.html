@@ -1,152 +1,160 @@
 {{define "content"}}
 <section class="overall-panel status-{{.StatusClass}}" aria-labelledby="overall-heading">
-<div class="overall-main">
-<h2 id="overall-heading" class="overall-status status-{{.StatusClass}}" role="status" aria-live="polite">
-<span class="status-dot" aria-hidden="true"></span>
-<span>{{.StatusLabel}}</span>
-</h2>
-<p id="overall-message" class="overall-message">{{.StatusMessage}}</p>
-</div>
-<div class="overall-side">
-<span class="meta-label">Current state</span>
-<span class="overall-updated">Updated <time datetime="{{.UpdatedAtISO}}">{{.UpdatedLabel}}</time></span>
-</div>
+    <div class="overall-main">
+        <h2 id="overall-heading" class="overall-status status-{{.StatusClass}}" role="status" aria-live="polite">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>{{.StatusLabel}}</span>
+        </h2>
+        <p id="overall-message" class="overall-message">{{.StatusMessage}}</p>
+    </div>
+    <div class="overall-side">
+        <span class="overall-updated">Updated at <time datetime="{{.UpdatedAtISO}}">{{.UpdatedLabel}}</time></span>
+    </div>
 </section>
 
 <section class="services" aria-labelledby="services-heading">
-<div class="section-heading">
-<h2 id="services-heading" class="section-title">Services</h2>
-<span class="section-meta">{{len .Standalone}} standalone / {{len .Groups}} groups</span>
-</div>
+    <div class="section-heading">
+        <h2 id="services-heading" class="section-title">Services</h2>
+    </div>
 
-<div class="service-list">
-{{range .Standalone}}{{template "serviceRow" .}}{{end}}
-{{range .Groups}}{{template "groupRow" .}}{{end}}
-</div>
+    <div class="service-list">
+        {{range .Standalone}}{{template "serviceRow" .}}{{end}}
+        {{range .Groups}}{{template "groupRow" .}}{{end}}
+    </div>
 
-{{if .ShowUptimeLegend}}
-<p class="legend" aria-label="Uptime chart legend">
-<span class="legend-item"><span class="legend-swatch is-up" aria-hidden="true"></span>Up</span>
-<span class="legend-item"><span class="legend-swatch is-degraded" aria-hidden="true"></span>Partial</span>
-<span class="legend-item"><span class="legend-swatch is-down" aria-hidden="true"></span>Down</span>
-<span class="legend-item"><span class="legend-swatch is-no-data" aria-hidden="true"></span>No data</span>
-</p>
-{{end}}
+    {{if .ShowUptimeLegend}}
+    <p class="legend" aria-label="Uptime chart legend">
+        <span class="legend-item"><span class="legend-swatch is-up" aria-hidden="true"></span>Up</span>
+        <span class="legend-item"><span class="legend-swatch is-degraded" aria-hidden="true"></span>Partial</span>
+        <span class="legend-item"><span class="legend-swatch is-down" aria-hidden="true"></span>Down</span>
+        <span class="legend-item"><span class="legend-swatch is-no-data" aria-hidden="true"></span>No data</span>
+    </p>
+    {{end}}
 </section>
 
 <section class="activity" aria-labelledby="activity-heading">
-<div class="section-heading">
-<h2 id="activity-heading" class="section-title">Incident history</h2>
-<span class="section-meta">As of <time datetime="{{.UpdatedAtISO}}">{{.UpdatedLabel}}</time></span>
-</div>
+    <div class="section-heading">
+        <h2 id="activity-heading" class="section-title">Incident history</h2>
+    </div>
 
-<div class="activity-grid">
-<section class="activity-panel" aria-labelledby="incidents-heading">
-<div class="panel-heading">
-<h3 id="incidents-heading" class="panel-title">Incidents</h3>
-<span class="panel-meta">{{len .Incidents}}</span>
-</div>
-<ol class="timeline">
-{{if .Incidents}}{{range .Incidents}}
-<li class="timeline-row">
-<span class="timeline-marker" aria-hidden="true"></span>
-<div class="timeline-content">
-<p class="timeline-title">{{.Title}}</p>
-<p class="timeline-detail">{{.Severity}} · {{.Status}}</p>
-{{if .StartedLabel}}<p class="timeline-meta">Started <time datetime="{{.StartedAtISO}}">{{.StartedLabel}}</time></p>{{end}}
-</div>
-</li>
-{{end}}{{else}}
-<li class="timeline-row timeline-empty">
-<span class="timeline-marker" aria-hidden="true"></span>
-<div class="timeline-content">
-<p class="timeline-title">No incidents reported</p>
-<p class="timeline-detail">Incidents affecting monitored services will appear here.</p>
-</div>
-</li>
-{{end}}
-</ol>
-</section>
+    <div class="activity-grid">
+        <section class="activity-panel" aria-labelledby="incidents-heading">
+            <div class="panel-heading">
+                <h3 id="incidents-heading" class="panel-title">Incidents</h3>
+                <span class="panel-meta">{{len .Incidents}}</span>
+            </div>
+            <ol class="timeline">
+                {{if .Incidents}}{{range .Incidents}}
+                <li class="timeline-row">
+                    <span class="timeline-marker" aria-hidden="true"></span>
+                    <div class="timeline-content">
+                        <p class="timeline-title">{{.Title}}</p>
+                        <p class="timeline-detail">{{.Severity}} · {{.Status}}</p>
+                        {{if .StartedLabel}}<p class="timeline-meta">Started <time
+                                datetime="{{.StartedAtISO}}">{{.StartedLabel}}</time></p>{{end}}
+                    </div>
+                </li>
+                {{end}}{{else}}
+                <li class="timeline-row timeline-empty">
+                    <span class="timeline-marker" aria-hidden="true"></span>
+                    <div class="timeline-content">
+                        <p class="timeline-title">No incidents reported</p>
+                        <p class="timeline-detail">Incidents affecting monitored services will appear here.</p>
+                    </div>
+                </li>
+                {{end}}
+            </ol>
+        </section>
 
-<section class="activity-panel" aria-labelledby="maintenance-heading">
-<div class="panel-heading">
-<h3 id="maintenance-heading" class="panel-title">Maintenance</h3>
-<span class="panel-meta">{{len .Maintenances}}</span>
-</div>
-<ol class="timeline">
-{{if .Maintenances}}{{range .Maintenances}}
-<li class="timeline-row">
-<span class="timeline-marker" aria-hidden="true"></span>
-<div class="timeline-content">
-<p class="timeline-title">{{.Title}}</p>
-<p class="timeline-detail">{{.Status}}{{if .Description}} · {{.Description}}{{end}}</p>
-{{if or .StartsLabel .EndsLabel}}<p class="timeline-meta">{{if .StartsLabel}}From <time datetime="{{.StartsAtISO}}">{{.StartsLabel}}</time>{{end}}{{if .EndsLabel}} · To <time datetime="{{.EndsAtISO}}">{{.EndsLabel}}</time>{{end}}</p>{{end}}
-</div>
-</li>
-{{end}}{{else}}
-<li class="timeline-row timeline-empty">
-<span class="timeline-marker" aria-hidden="true"></span>
-<div class="timeline-content">
-<p class="timeline-title">No maintenance scheduled</p>
-<p class="timeline-detail">Planned maintenance windows will appear here.</p>
-</div>
-</li>
-{{end}}
-</ol>
-</section>
-</div>
+        <section class="activity-panel" aria-labelledby="maintenance-heading">
+            <div class="panel-heading">
+                <h3 id="maintenance-heading" class="panel-title">Maintenance</h3>
+                <span class="panel-meta">{{len .Maintenances}}</span>
+            </div>
+            <ol class="timeline">
+                {{if .Maintenances}}{{range .Maintenances}}
+                <li class="timeline-row">
+                    <span class="timeline-marker" aria-hidden="true"></span>
+                    <div class="timeline-content">
+                        <p class="timeline-title">{{.Title}}</p>
+                        <p class="timeline-detail">{{.Status}}{{if .Description}} · {{.Description}}{{end}}</p>
+                        {{if or .StartsLabel .EndsLabel}}<p class="timeline-meta">{{if .StartsLabel}}From <time
+                                datetime="{{.StartsAtISO}}">{{.StartsLabel}}</time>{{end}}{{if .EndsLabel}} · To <time
+                                datetime="{{.EndsAtISO}}">{{.EndsLabel}}</time>{{end}}</p>{{end}}
+                    </div>
+                </li>
+                {{end}}{{else}}
+                <li class="timeline-row timeline-empty">
+                    <span class="timeline-marker" aria-hidden="true"></span>
+                    <div class="timeline-content">
+                        <p class="timeline-title">No maintenance scheduled</p>
+                        <p class="timeline-detail">Planned maintenance windows will appear here.</p>
+                    </div>
+                </li>
+                {{end}}
+            </ol>
+        </section>
+    </div>
 </section>
 {{end}}
 
 {{define "serviceRow"}}
 <article class="service-row status-{{.StatusClass}}">
-<div class="service-heading">
-<h3 class="service-name">{{.DisplayName}}</h3>
-<span class="service-status status-{{.StatusClass}}">
-<span class="status-dot" aria-hidden="true"></span>
-<span>{{.StatusLabel}}</span>
-</span>
-</div>
-{{if .Description}}<p class="service-description">{{.Description}}</p>{{end}}
-{{if .ShowUptime}}
-<div class="uptime-bars" style="--bar-count: {{len .Bars}}" role="group" aria-label="Uptime history for {{.DisplayName}}">
-{{range .Bars}}<span class="uptime-bar {{.Class}}" role="img" aria-label="{{.Label}}" title="{{.Title}}"></span>{{end}}
-</div>
-{{end}}
-{{if or .ShowUptime .PingLabel}}
-<p class="service-details">
-{{if .ShowUptime}}<span>{{.UptimeLabel}}</span>{{end}}
-{{if .PingLabel}}<span>{{.PingLabel}}</span>{{end}}
-</p>
-{{end}}
-{{if .Resource.HasData}}
-<div class="metric-list" aria-label="Resource metrics for {{.DisplayName}}">
-<span class="metric"><span class="metric-label">CPU 15m AVG</span><span class="metric-value">{{.Resource.CPU15mLabel}}</span></span>
-<span class="metric"><span class="metric-label">RAM 15m AVG</span><span class="metric-value">{{.Resource.RAM15mLabel}}</span></span>
-<span class="metric"><span class="metric-label">Disk 15m AVG</span><span class="metric-value">{{.Resource.Disk15mLabel}}</span></span>
-<span class="metric"><span class="metric-label">Bandwidth</span><span class="metric-value">{{.Resource.BandwidthLabel}}</span></span>
-{{if .Resource.IsNode}}
-<span class="metric"><span class="metric-label">CPU 30m AVG</span><span class="metric-value">{{.Resource.CPU30mLabel}}</span></span>
-<span class="metric"><span class="metric-label">RAM 30m AVG</span><span class="metric-value">{{.Resource.RAM30mLabel}}</span></span>
-{{end}}
-</div>
-{{end}}
+    <div class="service-heading">
+        <h3 class="service-name">{{.DisplayName}}</h3>
+        <span class="service-status status-{{.StatusClass}}">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>{{.StatusLabel}}</span>
+        </span>
+    </div>
+    {{if .Description}}<p class="service-description">{{.Description}}</p>{{end}}
+    {{if .ShowUptime}}
+    <div class="uptime-bars" style="--bar-count: {{len .Bars}}" role="group"
+        aria-label="Uptime history for {{.DisplayName}}">
+        {{range .Bars}}<span class="uptime-bar {{.Class}}" role="img" aria-label="{{.Label}}"
+            title="{{.Title}}"></span>{{end}}
+    </div>
+    {{end}}
+    {{if or .ShowUptime .PingLabel}}
+    <p class="service-details">
+        {{if .ShowUptime}}<span>{{.UptimeLabel}}</span>{{end}}
+        {{if .PingLabel}}<span>{{.PingLabel}}</span>{{end}}
+    </p>
+    {{end}}
+    {{if .Resource.HasData}}
+    <div class="metric-list" aria-label="Resource metrics for {{.DisplayName}}">
+        <span class="metric"><span class="metric-label">CPU 15m AVG</span><span
+                class="metric-value">{{.Resource.CPU15mLabel}}</span></span>
+        <span class="metric"><span class="metric-label">RAM 15m AVG</span><span
+                class="metric-value">{{.Resource.RAM15mLabel}}</span></span>
+        <span class="metric"><span class="metric-label">Disk 15m AVG</span><span
+                class="metric-value">{{.Resource.Disk15mLabel}}</span></span>
+        <span class="metric"><span class="metric-label">Bandwidth</span><span
+                class="metric-value">{{.Resource.BandwidthLabel}}</span></span>
+        {{if .Resource.IsNode}}
+        <span class="metric"><span class="metric-label">CPU 30m AVG</span><span
+                class="metric-value">{{.Resource.CPU30mLabel}}</span></span>
+        <span class="metric"><span class="metric-label">RAM 30m AVG</span><span
+                class="metric-value">{{.Resource.RAM30mLabel}}</span></span>
+        {{end}}
+    </div>
+    {{end}}
 </article>
 {{end}}
 
 {{define "groupRow"}}
-<details class="service-group status-{{.StatusClass}}"{{if .DefaultOpen}} open{{end}}>
-<summary class="group-summary">
-<span class="group-chevron" aria-hidden="true"></span>
-<span class="group-heading">
-<span class="group-title">{{.DisplayName}}</span>
-<span class="group-summary-text">{{.SummaryLabel}}</span>
-</span>
-<span class="service-status status-{{.StatusClass}}">
-<span class="status-dot" aria-hidden="true"></span>
-<span>{{.StatusLabel}}</span>
-</span>
-</summary>
-{{if .Children}}<div class="group-body">{{range .Children}}{{template "serviceRow" .}}{{end}}</div>{{end}}
+<details class="service-group status-{{.StatusClass}}" {{if .DefaultOpen}} open{{end}}>
+    <summary class="group-summary">
+        <span class="group-chevron" aria-hidden="true"></span>
+        <span class="group-heading">
+            <span class="group-title">{{.DisplayName}}</span>
+            <span class="group-summary-text">{{.SummaryLabel}}</span>
+        </span>
+        <span class="service-status status-{{.StatusClass}}">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>{{.StatusLabel}}</span>
+        </span>
+    </summary>
+    {{if .Children}}<div class="group-body">{{range .Children}}{{template "serviceRow" .}}{{end}}</div>{{end}}
 </details>
 {{end}}

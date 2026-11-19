@@ -200,7 +200,7 @@ export function MonitorsPage() {
         <FilterField label={t("monitors.filterStatus")} htmlFor="filter-status">
           <Select
             id="filter-status"
-            className="h-8 text-xs"
+            className="h-16 text-xs"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
           >
