@@ -499,7 +499,7 @@ func TestGroupedComponentsRenderAsCollapsibleCards(t *testing.T) {
 
 			nameAt := strings.Index(body, `<h3 class="service-name">API</h3>`)
 			statusAt := strings.Index(body, `<span class="service-status status-up">`)
-			barsAt := strings.Index(body, `<div class="uptime-bars" role="group" aria-label="Uptime history for API">`)
+			barsAt := strings.Index(body, `<div class="uptime-bars" style="--bar-count: `)
 			require.NotEqual(t, -1, nameAt)
 			require.NotEqual(t, -1, statusAt)
 			require.NotEqual(t, -1, barsAt)
@@ -557,6 +557,7 @@ func TestEditorialStatusComposition(t *testing.T) {
 
 	css := string(stylesheet)
 	assert.Contains(t, css, "max-width: 64rem")
+	assert.Contains(t, css, "grid-template-columns: repeat(var(--bar-count, 7), minmax(0, 1fr))")
 	assert.Contains(t, css, ".activity-panel")
 	assert.NotContains(t, css, "text-transform: uppercase")
 	assert.NotContains(t, css, "linear-gradient")

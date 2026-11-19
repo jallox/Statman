@@ -247,7 +247,12 @@ export function MonitorDetailPage() {
               <p className="text-[13px] text-slate-500">{t("monitorDetail.uptimeNoData")}</p>
             ) : (
               <>
-                <div className="flex h-20 items-end gap-px bg-slate-100 p-px" role="img" aria-label={t("monitorDetail.uptimeTitle")}>
+                <div
+                  className="grid h-20 gap-px bg-slate-100 p-px"
+                  style={{ gridTemplateColumns: `repeat(${uptime.length}, minmax(0, 1fr))` }}
+                  role="img"
+                  aria-label={t("monitorDetail.uptimeTitle")}
+                >
                   {uptime.map((day) => {
                     const dayValue = day.day;
                     const label = t("monitorDetail.uptimeDay", {
@@ -257,7 +262,7 @@ export function MonitorDetailPage() {
                       total: day.total_checks,
                     });
                     return (
-                      <div key={dayValue} title={label} className="flex h-full flex-1 items-end">
+                      <div key={dayValue} title={label} className="flex h-full min-w-0 items-end">
                         <div
                           className={`w-full ${uptimeTone(day.uptime_pct, day.total_checks)}`}
                           style={{ height: `${Math.max(2, day.uptime_pct)}%` }}

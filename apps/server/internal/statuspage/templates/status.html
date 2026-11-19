@@ -109,7 +109,7 @@
 </div>
 {{if .Description}}<p class="service-description">{{.Description}}</p>{{end}}
 {{if .ShowUptime}}
-<div class="uptime-bars" role="group" aria-label="Uptime history for {{.DisplayName}}">
+<div class="uptime-bars" style="--bar-count: {{len .Bars}}" role="group" aria-label="Uptime history for {{.DisplayName}}">
 {{range .Bars}}<span class="uptime-bar {{.Class}}" role="img" aria-label="{{.Label}}" title="{{.Title}}"></span>{{end}}
 </div>
 {{end}}

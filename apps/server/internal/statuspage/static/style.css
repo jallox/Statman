@@ -317,17 +317,17 @@ summary:focus-visible {
 }
 
 .uptime-bars {
-  display: flex;
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: repeat(var(--bar-count, 7), minmax(0, 1fr));
   gap: 1px;
-  height: 14px;
+  height: 22px;
   margin-top: 0.75rem;
   background: var(--bar-empty);
 }
 
 .uptime-bar {
-  flex: 1 1 0;
-  min-width: 2px;
+  width: 100%;
+  min-width: 0;
   background: var(--bar-empty);
 }
 
@@ -349,6 +349,14 @@ summary:focus-visible {
 .uptime-bar.is-no-data,
 .legend-swatch.is-no-data {
   background: var(--bar-empty);
+}
+
+.uptime-bar.is-no-data {
+  outline: 1px dashed var(--muted);
+  outline-offset: -1px;
+}
+
+.legend-swatch.is-no-data {
   border: 1px dashed var(--muted);
 }
 
