@@ -451,6 +451,33 @@ Añade una entrada al terminar tu tarea:
 - Riesgos / deuda:
   - CI de GitHub no ejecutado en esta sesión; los checks locales equivalentes están verdes.
 
+### 2026-11-19 cierre de despliegue y RBAC de login — done
+- Entregado:
+  - `apps/web/src/lib/auth.tsx`: tras el login se invalida la caché de auth para refrescar
+    `role`/`permissions` desde `/auth/me`; la UI aplica RBAC de inmediato (antes mostraba acciones
+    de escritura hasta el siguiente refetch).
+  - `deploy/docker-compose.yml`: PostgreSQL y Timescale se publican solo en `127.0.0.1` por defecto.
+  - `README.md`/`.env.example`: sección de producción (TLS, secretos, bootstrap del primer owner,
+    backups y puertos locales).
+  - Verificado `STATMAN_ENV=production` con una base ya inicializada: arranque, migraciones, login,
+    `/auth/me`, status page y cookie `Secure`/`HttpOnly`/`SameSite=Lax`.
+  - Viewer e2e ejecutado con credenciales reales: 6/6 e2e pass, incluido “viewer does not see write
+    actions”.
+- Comandos ejecutados:
+  - `pnpm --dir apps/web test` → 10/10; `pnpm --dir apps/web build` → OK.
+  - `pnpm --dir tests/e2e test` → 6/6 (admin, viewer, logout, status page HTML/JSON).
+  - `docker compose config` → OK; smoke de producción en `18081` → health/login/status page OK.
+- Decisión dentro del scope:
+  - No se modificó el contrato de entorno: el seed sigue rechazado en producción. El bootstrap
+    documentado es arrancar una vez en `development` con seed, retirar las variables y reiniciar en
+    `production`.
+- Handoff:
+  - Preferible a medio plazo: comando/flag de bootstrap de primer owner para producción sin seed.
+  - Sigue pendiente: rate limit de login, documentar `role`/`permissions` en `SessionInfo`, lint Go.
+- Riesgos / deuda:
+  - El stack de verificación `statman-deploy` queda con `STATMAN_COOKIE_SECURE=false` para smoke
+    local por HTTP; en producción real debe ser `true` detrás de TLS.
+
 ## 6. Notas del orquestador
 
 - Olas y dependencias: ver `README.md` §5.
