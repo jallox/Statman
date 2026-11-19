@@ -16,7 +16,7 @@
 | `scheduler-status` | 1 | `done` | River scheduler/worker, manual runner, state engine, uptime, retention job + tests | River migrations must run at startup; audit-log retention pending contract |
 | `frontend` | 1 | `done` | Vite/React/TS dashboard, dynamic HTTP/TCP/ICMP forms, pages, tests | OpenAPI `SessionInfo` vs `/auth/me` mismatch; 5 lint warnings (react-refresh) |
 | `statuspage` | 1 | `done` | SSR handler, templates/CSS embebidos, JSON público, caché TTL, seguridad y golden tests | Incidencias/mantenimientos se renderizan vacíos (sin puerto de dominio) |
-| `qa` | 1 | `in_progress` | — | Harness público autorizado en `apps/server/qa`; agente relanzado |
+| `qa` | 1 | `done` | Harness público, integración (14 tests), contrato OpenAPI, e2e Playwright, k6 y README | Integración/e2e skipped: Docker no disponible en Windows; ejecutar en WSL |
 | `api` (handlers) | 2 | `done` | Router chi, middleware, DTOs, handlers de todos los recursos, SSE 501, tests | Ruteo manual con tipos oapi; rate limit y auditoría de tokens pendientes |
 | `backend-core` (wiring) | 2 | `pending` | — | — |
 | `frontend` (datos reales) | 2 | `pending` | — | — |
@@ -350,6 +350,28 @@ Añade una entrada al terminar tu tarea:
 - Riesgos / deuda:
   - River-backed scheduling, per-monitor advisory locking and retention sweeps remain pending;
     `RunOnce` is deliberately schedule-neutral and does not update `next_run_at`.
+
+### 2026-11-19 qa — done
+- Entregado:
+  - `apps/server/qa/`: harness público autorizado (importa `internal`) con arranque de Postgres,
+    migraciones goose y servidor HTTP de prueba.
+  - `tests/integration/`: 14 tests de extremo a extremo del backend (auth/CSRF, monitores, checks,
+    resultados/uptime, status pages, usuarios/roles, tokens, auditoría). Skipped sin Docker.
+  - `tests/contract/`: validación de que todas las rutas de `api/openapi.yaml` están registradas
+    (4/4 pass).
+  - `tests/e2e/`: specs Playwright (login, overview, monitores, status page, ajustes) con 6 tests.
+  - `tests/load/k6_monitors.js` y `tests/README.md`.
+- Comandos ejecutados:
+  - `go build ./...`, `go test ./...`, `go vet ./...` → OK.
+  - `go test ./tests/contract/...` → 4/4 pass.
+  - Integración/e2e → skipped (Docker no disponible en Windows).
+- Handoff:
+  - `backend-core` (wiring): al completar el wiring, ejecutar en WSL
+    `go test -tags=integration ./tests/integration/...` y `pnpm --dir tests/e2e test`.
+  - `devops`/`master`: levantar `deploy/docker-compose.yml` en WSL y correr el smoke de contrato.
+- Riesgos / deuda:
+  - Los suites de integración/e2e no se han ejecutado realmente; requieren Docker (WSL).
+  - `tests/e2e/node_modules` y `playwright-report/` quedan ignorados por `.gitignore`.
 
 ## 6. Notas del orquestador
 
