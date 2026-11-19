@@ -11,6 +11,7 @@ COPY apps/web ./apps/web
 RUN mkdir -p apps/server/web \
     && pnpm --dir apps/web build \
     && rm -rf /out/dist \
+    && mkdir -p /out \
     && if [ -d apps/server/web/dist ]; then cp -r apps/server/web/dist /out/dist; else cp -r apps/web/dist /out/dist; fi
 
 FROM golang:1.23-bookworm AS go
