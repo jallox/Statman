@@ -85,8 +85,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // The local session is cleared even if the server cannot be reached.
     } finally {
       setCsrfToken(null);
-      queryClient.clear();
       queryClient.setQueryData(AUTH_QUERY_KEY, null);
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey[0] !== "auth",
+      });
     }
   }, [queryClient]);
 

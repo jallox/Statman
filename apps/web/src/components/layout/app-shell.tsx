@@ -12,7 +12,7 @@ import {
   Boxes,
 } from "lucide-react";
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import { useI18n, type TranslationKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -39,6 +39,7 @@ export function AppShell() {
   const { t } = useI18n();
   const { user, role, hasPermission, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const navigate = useNavigate();
 
   const visibleItems = navItems.filter((item) => !item.permission || hasPermission(item.permission));
 
@@ -114,7 +115,7 @@ export function AppShell() {
               </div>
               <button
                 type="button"
-                onClick={() => void logout()}
+                onClick={() => void logout().then(() => navigate("/login"))}
                 className="inline-flex items-center gap-2 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
               >
                 <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
