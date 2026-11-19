@@ -50,6 +50,21 @@ Stop the stack:
 docker compose --env-file .env -f deploy/docker-compose.yml down
 ```
 
+### Production notes
+
+Before exposing Statman publicly:
+
+- Set `STATMAN_ENV=production`, a random `STATMAN_SESSION_SECRET` of at least 32 bytes, a strong
+  `STATMAN_POSTGRES_PASSWORD`, and `STATMAN_PUBLIC_URL` to the public HTTPS URL.
+- Keep `STATMAN_COOKIE_SECURE=true` (the production default) and terminate TLS in a reverse proxy.
+  Expose only the Statman HTTP port; do not publish PostgreSQL.
+- Bootstrap the first owner once with `STATMAN_ENV=development` and
+  `STATMAN_SEED_ADMIN_EMAIL`/`STATMAN_SEED_ADMIN_PASSWORD`, then remove the seed variables and
+  restart with `STATMAN_ENV=production`. The seed password is intentionally rejected in production.
+- PostgreSQL and Timescale ports are bound to `127.0.0.1` in the reference compose file. Remove
+  those mappings entirely if you do not need host access.
+- Back up the `postgres-data` volume and keep `STATMAN_AUTO_MIGRATE=true` for normal upgrades.
+
 ### TimescaleDB
 
 The base schema only needs PostgreSQL 16. To run the optional TimescaleDB image:
@@ -93,8 +108,8 @@ Docker Compose also reads these helpers from `.env`:
 | `STATMAN_POSTGRES_USER` | `statman` | PostgreSQL user |
 | `STATMAN_POSTGRES_PASSWORD` | `statman` | PostgreSQL password (development value) |
 | `STATMAN_POSTGRES_DB` | `statman` | PostgreSQL database |
-| `STATMAN_POSTGRES_PORT` | `5432` | Host port for PostgreSQL |
-| `STATMAN_TIMESCALE_PORT` | `5433` | Host port for the Timescale profile |
+| `STATMAN_POSTGRES_PORT` | `5432` | Host port for PostgreSQL (bound to `127.0.0.1`) |
+| `STATMAN_TIMESCALE_PORT` | `5433` | Host port for the Timescale profile (bound to `127.0.0.1`) |
 | `STATMAN_DB_HOST` | `postgres` | Database host used by the server (`timescale` for the profile) |
 
 ## Architecture at a Glance
