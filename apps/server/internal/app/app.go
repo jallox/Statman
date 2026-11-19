@@ -9,9 +9,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+	"github.com/riverqueue/river/rivermigrate"
 
+	"statman/apps/server/internal/api"
 	"statman/apps/server/internal/auth"
 	"statman/apps/server/internal/config"
 	"statman/apps/server/internal/domain"
@@ -21,25 +24,33 @@ import (
 	"statman/apps/server/internal/platform/logger"
 	"statman/apps/server/internal/platform/metrics"
 	"statman/apps/server/internal/platform/migrate"
+	"statman/apps/server/internal/retention"
+	"statman/apps/server/internal/scheduler"
 	"statman/apps/server/internal/store"
+	"statman/pkg/checkers"
 )
 
 const (
 	startupPingTimeout   = 2 * time.Second
 	readinessPingTimeout = 2 * time.Second
 	migrationTimeout     = 30 * time.Second
+	shutdownTimeout      = 30 * time.Second
 )
 
 type App struct {
-	cfg     *config.Config
-	logger  *slog.Logger
-	clock   domain.Clock
-	metrics *metrics.Metrics
-	pool    *pgxpool.Pool
-	repos   *store.Repositories
-	auth    *auth.Service
-	router  chi.Router
-	server  *httpserver.Server
+	cfg          *config.Config
+	logger       *slog.Logger
+	clock        domain.Clock
+	metrics      *metrics.Metrics
+	pool         *pgxpool.Pool
+	repos        *store.Repositories
+	checkers     checkers.Registry
+	auth         *auth.Service
+	runner       *scheduler.Runner
+	sched        *scheduler.Scheduler
+	retentionJob *retention.Job
+	router       http.Handler
+	server       *httpserver.Server
 }
 
 func New(ctx context.Context, cfg *config.Config) (*App, error) {
@@ -58,50 +69,60 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 		return nil, err
 	}
 	a.buildStores()
+	a.buildCheckers()
 	if err := a.buildAuth(ctx); err != nil {
 		a.pool.Close()
 		return nil, err
 	}
-	a.buildScheduler()
-	a.buildAPI()
+	a.buildRunner()
+	if err := a.buildScheduler(ctx); err != nil {
+		a.pool.Close()
+		return nil, err
+	}
+	if err := a.buildAPI(); err != nil {
+		a.pool.Close()
+		return nil, err
+	}
 	a.buildRouter()
 	a.buildServer()
 	return a, nil
 }
 
 func (a *App) Run(ctx context.Context) error {
+	if a.sched != nil {
+		if err := a.sched.Start(ctx); err != nil {
+			return fmt.Errorf("start scheduler: %w", err)
+		}
+	}
+
 	errCh := make(chan error, 1)
 	go func() {
 		errCh <- a.server.ListenAndServe()
 	}()
 
+	var runErr error
 	select {
-	case err := <-errCh:
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
-		}
-		return fmt.Errorf("http server: %w", err)
+	case runErr = <-errCh:
 	case <-ctx.Done():
 	}
 
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), a.server.ShutdownTimeout())
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
-	if err := a.Shutdown(shutdownCtx); err != nil {
-		return err
-	}
+	shutdownErr := a.Shutdown(shutdownCtx)
 
-	select {
-	case err := <-errCh:
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("http server: %w", err)
-		}
-	default:
+	if runErr != nil && !errors.Is(runErr, http.ErrServerClosed) {
+		return fmt.Errorf("http server: %w", runErr)
 	}
-	return nil
+	return shutdownErr
 }
 
 func (a *App) Shutdown(ctx context.Context) error {
 	var errs []error
+	if a.sched != nil {
+		if err := a.sched.Stop(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("stop scheduler: %w", err))
+		}
+	}
 	if a.server != nil {
 		if err := a.server.Shutdown(ctx); err != nil {
 			errs = append(errs, fmt.Errorf("shutdown http server: %w", err))
@@ -148,6 +169,10 @@ func (a *App) buildStores() {
 	a.repos = store.NewRepositories(a.pool)
 }
 
+func (a *App) buildCheckers() {
+	a.checkers = checkers.NewRegistryWithGuard(a.cfg.SSRFAllowPrivate)
+}
+
 func (a *App) buildAuth(ctx context.Context) error {
 	a.auth = auth.NewService(auth.Deps{
 		Users: a.repos.Users, Sessions: a.repos.Sessions, APITokens: a.repos.APITokens,
@@ -162,25 +187,143 @@ func (a *App) buildAuth(ctx context.Context) error {
 	return nil
 }
 
-func (a *App) buildScheduler() {}
+func (a *App) buildRunner() {
+	a.runner = scheduler.NewRunner(scheduler.Deps{
+		Monitors: a.repos.Monitors,
+		States:   a.repos.States,
+		Checkers: a.checkers,
+		Clock:    a.clock,
+		Metrics:  a.metrics,
+		Logger:   a.logger,
+	})
+}
 
-func (a *App) buildAPI() {}
+func (a *App) buildScheduler(ctx context.Context) error {
+	if !a.runsScheduler() {
+		return nil
+	}
+
+	if err := a.migrateRiver(ctx); err != nil {
+		if a.cfg.AutoMigrate {
+			return fmt.Errorf("run River migrations: %w", err)
+		}
+		a.logger.Warn("River is unavailable; scheduler disabled", slog.String("error", err.Error()))
+		return nil
+	}
+
+	job, err := retention.New(retention.Deps{
+		Results:       a.repos.Results,
+		Sessions:      a.repos.Sessions,
+		Clock:         a.clock,
+		RetentionDays: a.cfg.RetentionDays,
+		Logger:        a.logger,
+	})
+	if err != nil {
+		return fmt.Errorf("create retention job: %w", err)
+	}
+	a.retentionJob = job
+
+	sched, err := scheduler.New(scheduler.Deps{
+		Monitors:          a.repos.Monitors,
+		States:            a.repos.States,
+		Checkers:          a.checkers,
+		Clock:             a.clock,
+		Metrics:           a.metrics,
+		Pool:              a.pool,
+		TickInterval:      time.Duration(a.cfg.SchedulerTickSeconds) * time.Second,
+		Logger:            a.logger,
+		ExtraWorkers:      []scheduler.WorkerRegistrar{a.retentionWorker},
+		ExtraPeriodicJobs: []*river.PeriodicJob{job.PeriodicJob()},
+	})
+	if err != nil {
+		return fmt.Errorf("create scheduler: %w", err)
+	}
+	a.sched = sched
+	return nil
+}
+
+func (a *App) retentionWorker(workers *river.Workers) error {
+	if a.retentionJob == nil {
+		return nil
+	}
+	return river.AddWorkerSafely(workers, a.retentionJob.Worker())
+}
+
+func (a *App) migrateRiver(ctx context.Context) error {
+	migrator, err := rivermigrate.New(riverpgxv5.New(a.pool), nil)
+	if err != nil {
+		return err
+	}
+	migrationCtx, cancel := context.WithTimeout(ctx, migrationTimeout)
+	defer cancel()
+	if _, err := migrator.Migrate(migrationCtx, rivermigrate.DirectionUp, nil); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (a *App) buildAPI() error {
+	if !a.runsAPI() {
+		return nil
+	}
+
+	var metricsHandler http.Handler
+	if a.cfg.MetricsEnabled {
+		metricsHandler = a.metrics.Handler()
+	}
+
+	router, err := api.NewRouter(api.Deps{
+		Config:      a.cfg,
+		Logger:      a.logger,
+		Clock:       a.clock,
+		Auth:        a.auth,
+		Runner:      a.runner,
+		Checkers:    a.checkers,
+		Monitors:    a.repos.Monitors,
+		Groups:      a.repos.Groups,
+		Results:     a.repos.Results,
+		States:      a.repos.States,
+		Users:       a.repos.Users,
+		Roles:       a.repos.Roles,
+		APITokens:   a.repos.APITokens,
+		Audit:       a.repos.Audit,
+		StatusPages: a.repos.StatusPages,
+		Workspace:   a.repos.Workspace,
+		Health:      http.HandlerFunc(a.handleHealthz),
+		Ready:       http.HandlerFunc(a.handleReadyz),
+		Metrics:     metricsHandler,
+	})
+	if err != nil {
+		return fmt.Errorf("create API router: %w", err)
+	}
+	a.router = router
+	return nil
+}
 
 func (a *App) buildRouter() {
+	if a.router != nil {
+		return
+	}
+
 	router := httpserver.NewRouter(a.logger)
 	router.Get("/healthz", a.handleHealthz)
 	router.Get("/readyz", a.handleReadyz)
 	if a.cfg.MetricsEnabled {
 		router.Method(http.MethodGet, "/metrics", a.metrics.Handler())
 	}
-	if a.auth != nil {
-		router.Mount("/api/v1/auth", auth.NewHandler(a.auth, a.cfg))
-	}
 	a.router = router
 }
 
 func (a *App) buildServer() {
 	a.server = httpserver.NewServer(httpserver.DefaultConfig(a.cfg.HTTPAddr), a.router)
+}
+
+func (a *App) runsAPI() bool {
+	return a.cfg.Role != config.RoleWorker
+}
+
+func (a *App) runsScheduler() bool {
+	return a.cfg.Role != config.RoleAPI
 }
 
 func (a *App) handleHealthz(w http.ResponseWriter, r *http.Request) {

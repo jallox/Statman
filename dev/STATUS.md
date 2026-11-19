@@ -18,7 +18,7 @@
 | `statuspage` | 1 | `done` | SSR handler, templates/CSS embebidos, JSON público, caché TTL, seguridad y golden tests | Incidencias/mantenimientos se renderizan vacíos (sin puerto de dominio) |
 | `qa` | 1 | `done` | Harness público, integración (14 tests), contrato OpenAPI, e2e Playwright, k6 y README | Integración/e2e skipped: Docker no disponible en Windows; ejecutar en WSL |
 | `api` (handlers) | 2 | `done` | Router chi, middleware, DTOs, handlers de todos los recursos, SSE 501, tests | Ruteo manual con tipos oapi; rate limit y auditoría de tokens pendientes |
-| `backend-core` (wiring) | 2 | `pending` | — | — |
+| `backend-core` (wiring) | 2 | `done` | Composición completa: stores, checkers con SSRF, auth, runner, River + retención, API chi, SPA y apagado ordenado | River migrations al arrancar; rol `api`/`worker` respetado |
 | `frontend` (datos reales) | 2 | `pending` | — | — |
 | `statuspage` (datos reales) | 2 | `pending` | — | — |
 | `master` | 3 | `pending` | — | — |
@@ -372,6 +372,29 @@ Añade una entrada al terminar tu tarea:
 - Riesgos / deuda:
   - Los suites de integración/e2e no se han ejecutado realmente; requieren Docker (WSL).
   - `tests/e2e/node_modules` y `playwright-report/` quedan ignorados por `.gitignore`.
+
+### 2026-11-19 backend-core (wiring) — done
+- Entregado:
+  - `internal/app/app.go` compone el producto completo: stores, registry de checkers
+    (`checkers.NewRegistryWithGuard(cfg.SSRFAllowPrivate)`), auth + bootstrap, `scheduler.Runner`,
+    River (`rivermigrate` + `scheduler.New`) con worker/periódico de retención, router de `api`
+    (health/ready/metrics, auth, status page y SPA) y arranque/apagado ordenado.
+  - `pkg/checkers/registry.go`: `NewRegistryWithGuard(bool)` para respetar `STATMAN_SSRF_ALLOW_PRIVATE`
+    sin duplicar el registro; `NewRegistry()` mantiene el comportamiento seguro por defecto.
+  - Roles: `STATMAN_ROLE=api` desactiva el scheduler; `STATMAN_ROLE=worker` desactiva la API.
+- Comandos ejecutados:
+  - `gofmt -w`, `go build ./...`, `go test ./...`, `go vet ./...` → OK.
+- Decisiones dentro del scope:
+  - Las migraciones de River se aplican al arrancar antes de `Scheduler.Start`. Si fallan y
+    `STATMAN_AUTO_MIGRATE=false`, el scheduler se desactiva con warning para permitir arrancar sin DB.
+  - La API y el scheduler comparten una sola instancia de `Runner` y del registry.
+  - El router de la API sustituye al router base cuando la API está activa (evita doble montaje).
+- Handoff:
+  - `qa`/`master`: ejecutar integración y e2e reales en WSL; levantar compose y verificar login,
+    monitor, check manual, resultados/uptime y status page pública.
+- Riesgos / deuda:
+  - `GET /events` sigue devolviendo 501 (no hay event bus en MVP).
+  - Rate limit y auditoría de tokens siguen pendientes.
 
 ## 6. Notas del orquestador
 

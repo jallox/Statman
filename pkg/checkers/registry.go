@@ -13,12 +13,20 @@ type registry struct {
 	checkers map[string]Checker
 }
 
-// NewRegistry returns a registry with every built-in checker registered.
+// NewRegistry returns a registry with every built-in checker registered and the
+// SSRF guard enabled.
 func NewRegistry() Registry {
+	return NewRegistryWithGuard(false)
+}
+
+// NewRegistryWithGuard returns a registry with every built-in checker
+// registered. allowPrivate lets trusted deployments reach private networks.
+func NewRegistryWithGuard(allowPrivate bool) Registry {
 	r := &registry{checkers: make(map[string]Checker)}
+	guard := NewGuard(allowPrivate)
 	for _, checker := range []Checker{
-		NewHTTPChecker(NewGuard(false)),
-		NewTCPChecker(NewGuard(false)),
+		NewHTTPChecker(guard),
+		NewTCPChecker(guard),
 		NewICMPChecker(),
 	} {
 		if err := r.Register(checker); err != nil {
