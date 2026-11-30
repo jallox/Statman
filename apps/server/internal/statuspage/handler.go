@@ -400,10 +400,10 @@ func wantsJSON(r *http.Request) bool {
 }
 
 type pageCache struct {
-	mu      sync.Mutex
-	entries map[string]cacheEntry
-	ttl     time.Duration
-	max     int
+	mu         sync.Mutex
+	entries    map[string]cacheEntry
+	ttl        time.Duration
+	maxEntries int
 }
 
 type cacheEntry struct {
@@ -411,11 +411,11 @@ type cacheEntry struct {
 	expires time.Time
 }
 
-func newPageCache(ttl time.Duration, max int) *pageCache {
+func newPageCache(ttl time.Duration, maxEntries int) *pageCache {
 	return &pageCache{
-		entries: make(map[string]cacheEntry),
-		ttl:     ttl,
-		max:     max,
+		entries:    make(map[string]cacheEntry),
+		ttl:        ttl,
+		maxEntries: maxEntries,
 	}
 }
 
@@ -436,13 +436,13 @@ func (c *pageCache) get(slug string, now time.Time) (*PageView, bool) {
 func (c *pageCache) put(slug string, view *PageView, now time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.max > 0 && len(c.entries) >= c.max {
+	if c.maxEntries > 0 && len(c.entries) >= c.maxEntries {
 		for key, entry := range c.entries {
 			if !now.Before(entry.expires) {
 				delete(c.entries, key)
 			}
 		}
-		if len(c.entries) >= c.max {
+		if len(c.entries) >= c.maxEntries {
 			for key := range c.entries {
 				delete(c.entries, key)
 				break

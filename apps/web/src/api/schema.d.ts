@@ -1091,6 +1091,16 @@ export interface components {
             /** Format: date-time */
             expires_at: string;
         };
+        CurrentSession: {
+            user: components["schemas"]["User"];
+            role: components["schemas"]["Role"];
+            permissions: string[];
+            /**
+             * @description Present when authenticated with the `statman_session` cookie; omitted for
+             *     `Authorization: Bearer <api_token>` requests, which do not use CSRF.
+             */
+            csrf_token?: string;
+        };
         HealthResponse: {
             /** @enum {string} */
             status: "ok" | "degraded" | "unavailable";
@@ -1411,7 +1421,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SessionInfo"];
+                    "application/json": components["schemas"]["CurrentSession"];
                 };
             };
             401: components["responses"]["Unauthorized"];

@@ -70,7 +70,7 @@ func (r *resultRepository) ListByMonitor(ctx context.Context, monitorID uuid.UUI
 	}
 
 	nextCursor := ""
-	if int32(len(rows)) > pageSize {
+	if len(rows) > int(pageSize) {
 		rows = rows[:pageSize]
 		nextCursor = EncodeIDCursor(rows[len(rows)-1].ID)
 	}

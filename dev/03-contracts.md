@@ -618,6 +618,8 @@ Roles built-in (seed):
 | `STATMAN_SEED_ADMIN_EMAIL` | vacío | no | Bootstrap del primer owner |
 | `STATMAN_SEED_ADMIN_PASSWORD` | vacío | no | Solo dev; nunca en prod |
 | `STATMAN_ROLE` | `all-in-one` | no | `all-in-one` / `api` / `worker` (fase 2) |
+| `STATMAN_LOGIN_RATE_LIMIT_ATTEMPTS` | `5` | no | Intentos de login por IP dentro de la ventana antes de 429 |
+| `STATMAN_LOGIN_RATE_LIMIT_WINDOW_SECONDS` | `60` | no | Ventana deslizante del límite de login |
 
 Puertos: HTTP `8080`. Métricas en el mismo servidor (`/metrics`).
 

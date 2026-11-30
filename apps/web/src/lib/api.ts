@@ -31,12 +31,16 @@ export type WorkspaceSettings = Schemas["WorkspaceSettings"];
 export type SettingsUpdate = Schemas["SettingsUpdate"];
 export type LoginRequest = Schemas["LoginRequest"];
 export type SessionInfo = Schemas["SessionInfo"];
+export type CurrentSession = Schemas["CurrentSession"];
 export type Problem = Schemas["Problem"];
 export type ProblemFieldError = Schemas["ProblemFieldError"];
 
+// /auth/login only returns SessionInfo; /auth/me returns the richer CurrentSession
+// (with role/permissions). Both share the same react-query cache slot, so the
+// context type covers whichever shape is currently cached.
 export interface SessionPayload extends SessionInfo {
-  role?: string | { id?: string; name?: string; permissions?: string[] };
-  permissions?: string[];
+  role?: CurrentSession["role"];
+  permissions?: CurrentSession["permissions"];
 }
 
 export type MonitorQuery = {

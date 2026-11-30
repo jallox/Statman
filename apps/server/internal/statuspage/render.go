@@ -5,6 +5,9 @@ import (
 	"embed"
 	"fmt"
 	"html/template"
+
+	// Embed the IANA timezone database so time.LoadLocation works in minimal
+	// container images that don't ship /usr/share/zoneinfo.
 	_ "time/tzdata"
 )
 
@@ -47,7 +50,7 @@ func loadTemplates() (*templateSet, error) {
 	return &templateSet{
 		status:    status,
 		errorPage: errorPage,
-		styles:    template.CSS(string(stylesheet)),
+		styles:    template.CSS(string(stylesheet)), // #nosec G203 -- styles are build-time embedded, not user input.
 	}, nil
 }
 

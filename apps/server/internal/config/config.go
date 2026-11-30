@@ -28,53 +28,59 @@ const (
 )
 
 const (
-	DefaultHTTPAddr             = ":8080"
-	DefaultPublicURL            = "http://localhost:8080"
-	DefaultSchedulerTickSeconds = 5
-	DefaultRetentionDays        = 30
-	MinSessionSecretLength      = 32
+	DefaultHTTPAddr                 = ":8080"
+	DefaultPublicURL                = "http://localhost:8080"
+	DefaultSchedulerTickSeconds     = 5
+	DefaultRetentionDays            = 30
+	MinSessionSecretLength          = 32
+	DefaultLoginRateLimitAttempts   = 5
+	DefaultLoginRateLimitWindowSecs = 60
 )
 
 const (
-	envKey                  = "STATMAN_ENV"
-	httpAddrKey             = "STATMAN_HTTP_ADDR"
-	publicURLKey            = "STATMAN_PUBLIC_URL"
-	databaseURLKey          = "STATMAN_DATABASE_URL"
-	sessionSecretKey        = "STATMAN_SESSION_SECRET"
-	cookieSecureKey         = "STATMAN_COOKIE_SECURE"
-	logLevelKey             = "STATMAN_LOG_LEVEL"
-	logFormatKey            = "STATMAN_LOG_FORMAT"
-	metricsEnabledKey       = "STATMAN_METRICS_ENABLED"
-	corsAllowedOriginsKey   = "STATMAN_CORS_ALLOWED_ORIGINS"
-	schedulerTickSecondsKey = "STATMAN_SCHEDULER_TICK_SECONDS"
-	retentionDaysKey        = "STATMAN_RETENTION_DAYS"
-	ssrfAllowPrivateKey     = "STATMAN_SSRF_ALLOW_PRIVATE"
-	autoMigrateKey          = "STATMAN_AUTO_MIGRATE"
-	seedAdminEmailKey       = "STATMAN_SEED_ADMIN_EMAIL"
-	seedAdminPasswordKey    = "STATMAN_SEED_ADMIN_PASSWORD"
-	roleKey                 = "STATMAN_ROLE"
+	envKey                      = "STATMAN_ENV"
+	httpAddrKey                 = "STATMAN_HTTP_ADDR"
+	publicURLKey                = "STATMAN_PUBLIC_URL"
+	databaseURLKey              = "STATMAN_DATABASE_URL"
+	sessionSecretKey            = "STATMAN_SESSION_SECRET"
+	cookieSecureKey             = "STATMAN_COOKIE_SECURE"
+	logLevelKey                 = "STATMAN_LOG_LEVEL"
+	logFormatKey                = "STATMAN_LOG_FORMAT"
+	metricsEnabledKey           = "STATMAN_METRICS_ENABLED"
+	corsAllowedOriginsKey       = "STATMAN_CORS_ALLOWED_ORIGINS"
+	schedulerTickSecondsKey     = "STATMAN_SCHEDULER_TICK_SECONDS"
+	retentionDaysKey            = "STATMAN_RETENTION_DAYS"
+	ssrfAllowPrivateKey         = "STATMAN_SSRF_ALLOW_PRIVATE"
+	autoMigrateKey              = "STATMAN_AUTO_MIGRATE"
+	seedAdminEmailKey           = "STATMAN_SEED_ADMIN_EMAIL"
+	seedAdminPasswordKey        = "STATMAN_SEED_ADMIN_PASSWORD" // #nosec G101 -- this is an env var name, not a credential.
+	roleKey                     = "STATMAN_ROLE"
+	loginRateLimitAttemptsKey   = "STATMAN_LOGIN_RATE_LIMIT_ATTEMPTS"
+	loginRateLimitWindowSecsKey = "STATMAN_LOGIN_RATE_LIMIT_WINDOW_SECONDS"
 )
 
 var ErrInvalid = errors.New("invalid configuration")
 
 type Config struct {
-	Env                  string
-	HTTPAddr             string
-	PublicURL            string
-	DatabaseURL          string
-	SessionSecret        string
-	CookieSecure         bool
-	LogLevel             string
-	LogFormat            string
-	MetricsEnabled       bool
-	CORSAllowedOrigins   []string
-	SchedulerTickSeconds int
-	RetentionDays        int
-	SSRFAllowPrivate     bool
-	AutoMigrate          bool
-	SeedAdminEmail       string
-	SeedAdminPassword    string
-	Role                 string
+	Env                      string
+	HTTPAddr                 string
+	PublicURL                string
+	DatabaseURL              string
+	SessionSecret            string
+	CookieSecure             bool
+	LogLevel                 string
+	LogFormat                string
+	MetricsEnabled           bool
+	CORSAllowedOrigins       []string
+	SchedulerTickSeconds     int
+	RetentionDays            int
+	SSRFAllowPrivate         bool
+	AutoMigrate              bool
+	SeedAdminEmail           string
+	SeedAdminPassword        string
+	Role                     string
+	LoginRateLimitAttempts   int
+	LoginRateLimitWindowSecs int
 }
 
 type LookupFunc func(key string) (string, bool)
@@ -118,6 +124,12 @@ func LoadFrom(lookup LookupFunc) (*Config, error) {
 		return nil, err
 	}
 	if cfg.RetentionDays, err = l.int(retentionDaysKey, DefaultRetentionDays); err != nil {
+		return nil, err
+	}
+	if cfg.LoginRateLimitAttempts, err = l.int(loginRateLimitAttemptsKey, DefaultLoginRateLimitAttempts); err != nil {
+		return nil, err
+	}
+	if cfg.LoginRateLimitWindowSecs, err = l.int(loginRateLimitWindowSecsKey, DefaultLoginRateLimitWindowSecs); err != nil {
 		return nil, err
 	}
 
@@ -177,6 +189,12 @@ func (c *Config) Validate() error {
 	}
 	if c.RetentionDays <= 0 {
 		return fmt.Errorf("%w: STATMAN_RETENTION_DAYS must be positive", ErrInvalid)
+	}
+	if c.LoginRateLimitAttempts <= 0 {
+		return fmt.Errorf("%w: STATMAN_LOGIN_RATE_LIMIT_ATTEMPTS must be positive", ErrInvalid)
+	}
+	if c.LoginRateLimitWindowSecs <= 0 {
+		return fmt.Errorf("%w: STATMAN_LOGIN_RATE_LIMIT_WINDOW_SECONDS must be positive", ErrInvalid)
 	}
 
 	switch c.Role {

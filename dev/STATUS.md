@@ -752,6 +752,108 @@ Añade una entrada al terminar tu tarea:
   - Render plan and domain values in the guide are examples and must be replaced per installation.
   - Deployment hooks and secrets remain outside version control.
 
+### 2026-11-30 contributor — login rate limiting, cursor bug, build hygiene
+- Entregado:
+  - `apps/server/internal/store/store_integration_test.go` llevaba el import de `testcontainers-go`
+    sin el tag `//go:build integration` que sí tienen el resto de tests de integración; cualquier
+    `go build`/`go vet ./...` sin Docker arrastraba esa dependencia y fallaba. Añadido el tag.
+  - `apps/server/internal/store/cursor.go`: `decodePageCursor` fallaba con "invalid cursor timestamp"
+    al recibir un UUID crudo, porque un UUID son caracteres válidos en base64-URL y, si los bytes
+    decodificados contenían un `|` por azar, se intentaba parsear un timestamp de basura y se
+    devolvía error en vez de caer al parseo como UUID crudo. Corregido para solo aceptar el resultado
+    de la ruta base64 si timestamp y UUID parsean bien; si no, cae al UUID crudo (igual que ya hacía
+    `decodeIDCursor`). `TestPageCursorAcceptsRawUUID` pasa a verde.
+  - Rate limit de login (deuda repetida desde 2026-11-12): nuevo `apps/server/internal/auth/ratelimit.go`
+    con un limitador en memoria por IP y ventana deslizante. `auth.Service.Login` lo consulta antes de
+    tocar la base de datos y devuelve `domain.ErrRateLimited` (auditado como `auth.login.ratelimited`)
+    al superar el cupo; un IP distinto no se ve afectado. `auth/http.go` mapeaba `ErrRateLimited` a 500
+    en vez de 429 en su `writeProblem` local (el mapeo correcto solo existía en `internal/api/errors.go`);
+    corregido y añadido el header `Retry-After: 60`.
+  - Config nueva: `STATMAN_LOGIN_RATE_LIMIT_ATTEMPTS` (default 5) y
+    `STATMAN_LOGIN_RATE_LIMIT_WINDOW_SECONDS` (default 60), con validación `> 0` y wiring en
+    `app.buildAuth`. Documentado en `.env.example` y `dev/03-contracts.md` §8.
+  - Contrato: `SessionInfo` describía `/auth/login` (`user`, `csrf_token`, `expires_at`) pero también
+    documentaba `/auth/me`, cuyo handler real devuelve `user`, `role`, `permissions` y un `csrf_token`
+    opcional. Añadido `CurrentSession` en `api/openapi.yaml` para `/auth/me` y regenerado
+    `apps/server/internal/api/oapi/api.gen.go` con
+    `go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.6.0` (mismo pin que `devops`).
+- Comandos ejecutados:
+  - `gofmt -w` en los archivos Go tocados → OK.
+  - `go build ./...`, `go vet ./...`, `go test ./...` → OK (Go 1.23.1 vía `golang-1.23-go` de apt; la
+    toolchain 1.22 del sistema no cumplía el `go 1.23.0` de `go.mod`).
+  - `go test ./apps/server/internal/auth/... ./apps/server/internal/config/... ./apps/server/internal/store/...` → OK.
+  - Regeneración de `api.gen.go` → diff limpio (solo el nuevo schema y el spec embebido recalculado).
+- Decisiones dentro del scope:
+  - El límite de login es por IP (`r.RemoteAddr`), no por email, para no exponer qué cuentas existen y
+    para no poder saltarlo probando contraseñas de usuarios distintos desde la misma IP.
+  - El contador no se resetea en un login correcto: cuenta todos los intentos en la ventana, con éxito
+    o sin él, que es la protección estándar contra fuerza bruta.
+  - No se tocó `tests/integration` ni `apps/server/qa`: siguen detrás de `//go:build integration` y
+    requieren Docker, que no está disponible en este entorno (mismo límite que documentó `qa` en
+    2026-11-19).
+  - No se instaló `golangci-lint`/`gosec`/`revive`/`staticcheck` sueltos: el entorno de esta sesión
+    bloquea instalar herramientas de terceros no declaradas en el repo; los 5 hallazgos de lint que
+    dejó `devops` el 2026-11-12 siguen sin verificar localmente, igual que documentaron `master` y
+    `devops` en entradas previas. CI (`golangci-lint-action@v1.64.8`) sí los cubre en GitHub Actions.
+  - `GET /events` (501) y la auditoría de tokens siguen fuera de alcance: ambas requieren una propuesta
+    de contrato nueva (event bus / esquema de auditoría) que nadie ha aprobado todavía.
+- Handoff:
+  - `master`: con esto, la deuda de "rate limit de login" y "SessionInfo vs /auth/me" mencionada en
+    cada revisión desde 2026-11-12 queda cerrada. Quedan abiertas, sin cambios: lint de Go sin verificar
+    localmente, `GET /events` 501, auditoría de tokens, e incidencias/mantenimientos sin backend.
+  - Si se añade un rate limiter real en producción multi-instancia, este limitador en memoria no
+    comparte estado entre procesos `api` separados; para ese caso haría falta mover el contador a
+    Postgres o Redis, documentado aquí para no repetir el descubrimiento.
+- Riesgos / deuda:
+  - El mapa interno de `loginLimiter` no purga entradas de IPs que dejan de intentar login; en un
+    despliegue con tráfico de muchas IPs distintas y sin reinicios frecuentes del proceso, crece sin
+    límite. Aceptable para el tamaño de despliegue actual (panel de administración de un self-host),
+    pero a vigilar si se pasa a multi-tenant con mucho tráfico público.
+
+### 2026-11-30 contributor — golangci-lint findings cleared
+- Entregado:
+  - `golangci-lint`/`gosec`/`staticcheck` seguían "sin instalar en el entorno de revisión" en cada
+    entrada desde 2026-11-12. El PR #1 de este trabajo disparó la Action `Lint` de GitHub sobre
+    `master` (run 46455619158) y expuso los hallazgos reales, con archivo y línea exactos — ya no hace
+    falta adivinar ni instalar la herramienta localmente. Corregidos los 9:
+    - `apps/server/internal/api/fakes_test.go`: ~30 variables locales llamadas `copy` (redefinían el
+      builtin) renombradas a `cloned` en todo el archivo (`redefines-builtin-id`).
+    - `apps/server/internal/statuspage/handler.go`: campo/parámetro `max` de `pageCache` renombrado a
+      `maxEntries` (`redefines-builtin-id`).
+    - `apps/server/internal/statuspage/render.go` y `apps/server/internal/platform/migrate/migrate.go`:
+      comentario de justificación sobre los imports en blanco (`_ "time/tzdata"`, `_ "pgx/v5/stdlib"`)
+      (`blank-imports`).
+    - `apps/server/internal/scheduler/worker.go`: `advisoryKey` comentado y marcado
+      `#nosec G115` — la clave de `pg_advisory_lock` es un bigint opaco, el signo no importa.
+    - `apps/server/internal/store/mapping.go`: nuevo `clampToInt32` que satura en vez de truncar
+      silenciosamente; usado por `toInt32` e `intPtrToInt32Ptr` (`G115` ×2).
+    - `apps/server/internal/store/results.go`: la comparación de paginación ahora convierte `pageSize`
+      a `int` (ensanchamiento seguro) en vez de `len(rows)` a `int32` (`G115`).
+    - `apps/server/internal/statuspage/render.go`: `template.CSS(stylesheet)` marcado `#nosec G203` —
+      el CSS viene de `//go:embed`, no de entrada de usuario.
+    - `apps/server/internal/config/config.go`: `seedAdminPasswordKey` marcado `#nosec G101` — es el
+      nombre de una variable de entorno, no una credencial (falso positivo del regex de `gosec`).
+- Comandos ejecutados:
+  - `gofmt -w` en los archivos tocados → OK.
+  - `go build ./...`, `go vet ./...`, `go test ./...` → OK.
+  - No se instaló `golangci-lint` localmente (bloqueado por política de la sandbox de esta sesión para
+    herramientas de terceros no declaradas en el repo); la verificación real quedó en manos de la
+    Action de GitHub sobre el propio PR.
+- Decisiones dentro del scope:
+  - Se prefirió saturar (`clampToInt32`) en vez de poner `#nosec` a los dos `G115` de `mapping.go`,
+    porque son conversiones genéricas sin cota previa (a diferencia de `clampLimit`, que gosec no
+    marcó porque ya acota el valor antes de convertir).
+  - No se tocó `clampLimit` (línea con `int32(limit)` ya acotada por el propio código, sin marcar por
+    `gosec`): no había nada que arreglar ahí.
+- Handoff:
+  - `master`: con esto no debería quedar ningún hallazgo de `golangci-lint` pendiente sobre `master`
+    una vez se fusione este PR; la Action `Lint` del propio PR lo confirmará en cuanto se apruebe su
+    ejecución (los workflows de un fork externo requieren aprobación manual del mantenedor).
+- Riesgos / deuda:
+  - Ninguno nuevo. Si `golangci-lint` añade reglas nuevas en el futuro, estos hallazgos eran los únicos
+    visibles en el run de referencia (46455619158); no se auditó el repo entero con la herramienta en
+    local.
+
 ## 6. Notas del orquestador
 
 - Olas y dependencias: ver `README.md` §5.

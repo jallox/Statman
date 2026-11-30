@@ -297,8 +297,13 @@ func writeProblem(w http.ResponseWriter, r *http.Request, err error) {
 		status, title = http.StatusNotFound, "Not found"
 	case errors.Is(err, domain.ErrConflict):
 		status, title = http.StatusConflict, "Conflict"
+	case errors.Is(err, domain.ErrRateLimited):
+		status, title = http.StatusTooManyRequests, "Too many requests"
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
+	if status == http.StatusTooManyRequests {
+		w.Header().Set("Retry-After", "60")
+	}
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]any{"type": fmt.Sprintf("https://statman.dev/errors/%d", status), "title": title, "status": status, "instance": r.URL.Path})
 }

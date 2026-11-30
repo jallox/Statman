@@ -36,15 +36,11 @@ func decodePageCursor(value string) (*pageCursor, error) {
 	if decoded, err := base64.RawURLEncoding.DecodeString(value); err == nil {
 		parts := strings.SplitN(string(decoded), cursorSeparator, 2)
 		if len(parts) == 2 {
-			createdAt, err := time.Parse(time.RFC3339Nano, parts[0])
-			if err != nil {
-				return nil, fmt.Errorf("%w: invalid cursor timestamp", domain.ErrValidation)
+			if createdAt, err := time.Parse(time.RFC3339Nano, parts[0]); err == nil {
+				if id, err := uuid.Parse(parts[1]); err == nil {
+					return &pageCursor{CreatedAt: createdAt, ID: id}, nil
+				}
 			}
-			id, err := uuid.Parse(parts[1])
-			if err != nil {
-				return nil, fmt.Errorf("%w: invalid cursor id", domain.ErrValidation)
-			}
-			return &pageCursor{CreatedAt: createdAt, ID: id}, nil
 		}
 	}
 

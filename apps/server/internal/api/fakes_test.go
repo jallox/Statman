@@ -60,9 +60,9 @@ func (r *fakeUsers) Create(_ context.Context, user *domain.User) error {
 	if user.UpdatedAt.IsZero() {
 		user.UpdatedAt = r.now
 	}
-	copy := *user
-	r.byID[user.ID] = &copy
-	r.byEmail[user.Email] = &copy
+	cloned := *user
+	r.byID[user.ID] = &cloned
+	r.byEmail[user.Email] = &cloned
 	return nil
 }
 
@@ -75,9 +75,9 @@ func (r *fakeUsers) Update(_ context.Context, user *domain.User) error {
 			delete(r.byEmail, email)
 		}
 	}
-	copy := *user
-	r.byID[user.ID] = &copy
-	r.byEmail[user.Email] = &copy
+	cloned := *user
+	r.byID[user.ID] = &cloned
+	r.byEmail[user.Email] = &cloned
 	return nil
 }
 
@@ -96,8 +96,8 @@ func (r *fakeUsers) Get(_ context.Context, id uuid.UUID) (*domain.User, error) {
 	if !ok {
 		return nil, domain.ErrNotFound
 	}
-	copy := *user
-	return &copy, nil
+	cloned := *user
+	return &cloned, nil
 }
 
 func (r *fakeUsers) GetByEmail(_ context.Context, email string) (*domain.User, error) {
@@ -105,8 +105,8 @@ func (r *fakeUsers) GetByEmail(_ context.Context, email string) (*domain.User, e
 	if !ok {
 		return nil, domain.ErrNotFound
 	}
-	copy := *user
-	return &copy, nil
+	cloned := *user
+	return &cloned, nil
 }
 
 func (r *fakeUsers) List(_ context.Context, limit int, cursor string) ([]domain.User, error) {
@@ -160,8 +160,8 @@ func (r *fakeRoles) GetByName(_ context.Context, name string) (*domain.Role, err
 	if !ok {
 		return nil, domain.ErrNotFound
 	}
-	copy := *role
-	return &copy, nil
+	cloned := *role
+	return &cloned, nil
 }
 
 func (r *fakeRoles) GetByID(_ context.Context, id uuid.UUID) (*domain.Role, error) {
@@ -169,8 +169,8 @@ func (r *fakeRoles) GetByID(_ context.Context, id uuid.UUID) (*domain.Role, erro
 	if !ok {
 		return nil, domain.ErrNotFound
 	}
-	copy := *role
-	return &copy, nil
+	cloned := *role
+	return &cloned, nil
 }
 
 func (r *fakeRoles) List(context.Context) ([]domain.Role, error) {
@@ -194,8 +194,8 @@ func (r *fakeSessions) Create(_ context.Context, session *domain.Session) error 
 	if session.ID == uuid.Nil {
 		session.ID = uuid.New()
 	}
-	copy := *session
-	r.byHash[session.TokenHash] = &copy
+	cloned := *session
+	r.byHash[session.TokenHash] = &cloned
 	return nil
 }
 
@@ -204,8 +204,8 @@ func (r *fakeSessions) GetByTokenHash(_ context.Context, hash string) (*domain.S
 	if !ok {
 		return nil, domain.ErrNotFound
 	}
-	copy := *session
-	return &copy, nil
+	cloned := *session
+	return &cloned, nil
 }
 
 func (r *fakeSessions) Delete(_ context.Context, id uuid.UUID) error {
@@ -246,9 +246,9 @@ func (r *fakeTokens) Create(_ context.Context, token *domain.APIToken) error {
 	if token.CreatedAt.IsZero() {
 		token.CreatedAt = r.now
 	}
-	copy := *token
-	r.byID[token.ID] = &copy
-	r.byHash[token.TokenHash] = &copy
+	cloned := *token
+	r.byID[token.ID] = &cloned
+	r.byHash[token.TokenHash] = &cloned
 	return nil
 }
 
@@ -257,8 +257,8 @@ func (r *fakeTokens) GetByTokenHash(_ context.Context, hash string) (*domain.API
 	if !ok {
 		return nil, domain.ErrNotFound
 	}
-	copy := *token
-	return &copy, nil
+	cloned := *token
+	return &cloned, nil
 }
 
 func (r *fakeTokens) ListByUser(_ context.Context, userID uuid.UUID) ([]domain.APIToken, error) {
@@ -356,8 +356,8 @@ func (r *fakeMonitors) Create(_ context.Context, monitor *domain.Monitor) error 
 	if monitor.UpdatedAt.IsZero() {
 		monitor.UpdatedAt = r.now
 	}
-	copy := *monitor
-	r.byID[monitor.ID] = &copy
+	cloned := *monitor
+	r.byID[monitor.ID] = &cloned
 	return nil
 }
 
@@ -366,8 +366,8 @@ func (r *fakeMonitors) Update(_ context.Context, monitor *domain.Monitor) error 
 		return domain.ErrNotFound
 	}
 	monitor.UpdatedAt = r.now
-	copy := *monitor
-	r.byID[monitor.ID] = &copy
+	cloned := *monitor
+	r.byID[monitor.ID] = &cloned
 	return nil
 }
 
@@ -384,8 +384,8 @@ func (r *fakeMonitors) Get(_ context.Context, id uuid.UUID) (*domain.Monitor, er
 	if !ok {
 		return nil, domain.ErrNotFound
 	}
-	copy := *monitor
-	return &copy, nil
+	cloned := *monitor
+	return &cloned, nil
 }
 
 func (r *fakeMonitors) List(_ context.Context, filter domain.MonitorFilter) ([]domain.Monitor, error) {
@@ -462,8 +462,8 @@ func (r *fakeGroups) Create(_ context.Context, group *domain.MonitorGroup) error
 	if group.UpdatedAt.IsZero() {
 		group.UpdatedAt = r.now
 	}
-	copy := *group
-	r.byID[group.ID] = &copy
+	cloned := *group
+	r.byID[group.ID] = &cloned
 	return nil
 }
 
@@ -472,8 +472,8 @@ func (r *fakeGroups) Update(_ context.Context, group *domain.MonitorGroup) error
 		return domain.ErrNotFound
 	}
 	group.UpdatedAt = r.now
-	copy := *group
-	r.byID[group.ID] = &copy
+	cloned := *group
+	r.byID[group.ID] = &cloned
 	return nil
 }
 
@@ -490,8 +490,8 @@ func (r *fakeGroups) Get(_ context.Context, id uuid.UUID) (*domain.MonitorGroup,
 	if !ok {
 		return nil, domain.ErrNotFound
 	}
-	copy := *group
-	return &copy, nil
+	cloned := *group
+	return &cloned, nil
 }
 
 func (r *fakeGroups) List(context.Context) ([]domain.MonitorGroup, error) {
@@ -545,8 +545,8 @@ func (r *fakeStates) Get(_ context.Context, monitorID uuid.UUID) (*domain.Monito
 	if !ok {
 		return nil, domain.ErrNotFound
 	}
-	copy := *state
-	return &copy, nil
+	cloned := *state
+	return &cloned, nil
 }
 
 func (r *fakeStates) ApplyResult(_ context.Context, monitorID uuid.UUID, result domain.CheckResult, _, _ int, _ *int) (domain.MonitorState, bool, error) {
@@ -581,9 +581,9 @@ func (r *fakeStatusPages) Create(_ context.Context, page *domain.StatusPage) err
 	if page.UpdatedAt.IsZero() {
 		page.UpdatedAt = r.now
 	}
-	copy := *page
-	r.pages[page.ID] = &copy
-	r.bySlug[page.Slug] = &copy
+	cloned := *page
+	r.pages[page.ID] = &cloned
+	r.bySlug[page.Slug] = &cloned
 	return nil
 }
 
@@ -594,9 +594,9 @@ func (r *fakeStatusPages) Update(_ context.Context, page *domain.StatusPage) err
 	}
 	delete(r.bySlug, existing.Slug)
 	page.UpdatedAt = r.now
-	copy := *page
-	r.pages[page.ID] = &copy
-	r.bySlug[page.Slug] = &copy
+	cloned := *page
+	r.pages[page.ID] = &cloned
+	r.bySlug[page.Slug] = &cloned
 	return nil
 }
 
@@ -616,8 +616,8 @@ func (r *fakeStatusPages) Get(_ context.Context, id uuid.UUID) (*domain.StatusPa
 	if !ok {
 		return nil, domain.ErrNotFound
 	}
-	copy := *page
-	return &copy, nil
+	cloned := *page
+	return &cloned, nil
 }
 
 func (r *fakeStatusPages) GetBySlug(_ context.Context, slug string) (*domain.StatusPage, error) {
@@ -625,8 +625,8 @@ func (r *fakeStatusPages) GetBySlug(_ context.Context, slug string) (*domain.Sta
 	if !ok {
 		return nil, domain.ErrNotFound
 	}
-	copy := *page
-	return &copy, nil
+	cloned := *page
+	return &cloned, nil
 }
 
 func (r *fakeStatusPages) List(context.Context) ([]domain.StatusPage, error) {
@@ -657,8 +657,8 @@ func (r *fakeStatusPages) CreateComponent(_ context.Context, component *domain.S
 	if component.UpdatedAt.IsZero() {
 		component.UpdatedAt = r.now
 	}
-	copy := *component
-	r.components[component.StatusPageID] = append(r.components[component.StatusPageID], &copy)
+	cloned := *component
+	r.components[component.StatusPageID] = append(r.components[component.StatusPageID], &cloned)
 	return nil
 }
 
@@ -667,8 +667,8 @@ func (r *fakeStatusPages) UpdateComponent(_ context.Context, component *domain.S
 	for i := range components {
 		if components[i].ID == component.ID {
 			component.UpdatedAt = r.now
-			copy := *component
-			components[i] = &copy
+			cloned := *component
+			components[i] = &cloned
 			return nil
 		}
 	}
@@ -691,8 +691,8 @@ type fakeWorkspace struct {
 }
 
 func (r *fakeWorkspace) Get(context.Context) (*domain.WorkspaceSettings, error) {
-	copy := r.settings
-	return &copy, nil
+	cloned := r.settings
+	return &cloned, nil
 }
 
 func (r *fakeWorkspace) Update(_ context.Context, settings *domain.WorkspaceSettings) error {

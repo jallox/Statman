@@ -3,6 +3,7 @@ package store
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"time"
 
 	"statman/apps/server/internal/domain"
@@ -24,8 +25,20 @@ func clampLimit(limit int) int32 {
 	return int32(limit)
 }
 
-func toInt32(value int) int32 {
+// clampToInt32 saturates value into the int32 range instead of silently
+// truncating it, since these helpers feed sqlc int32 columns from domain ints.
+func clampToInt32(value int) int32 {
+	if value > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	if value < math.MinInt32 {
+		return math.MinInt32
+	}
 	return int32(value)
+}
+
+func toInt32(value int) int32 {
+	return clampToInt32(value)
 }
 
 func int32ToInt(value int32) int {
@@ -44,7 +57,7 @@ func intPtrToInt32Ptr(value *int) *int32 {
 	if value == nil {
 		return nil
 	}
-	converted := int32(*value)
+	converted := clampToInt32(*value)
 	return &converted
 }
 

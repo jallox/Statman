@@ -183,6 +183,33 @@ func TestLoginSessionAndPasswordChange(t *testing.T) {
 	}
 }
 
+func TestLoginIsRateLimitedPerIP(t *testing.T) {
+	owner := &domain.Role{ID: uuid.New(), Name: "owner", Permissions: []string{"*"}}
+	users := &fakeUsers{byID: make(map[uuid.UUID]*domain.User), byEmail: make(map[string]*domain.User)}
+	hash, _ := hashPassword("correct password")
+	user := &domain.User{ID: uuid.New(), Email: "owner@example.com", PasswordHash: hash, RoleID: owner.ID, IsActive: true}
+	users.byID[user.ID], users.byEmail[user.Email], users.count = user, user, 1
+	svc := NewService(Deps{
+		Users: users, Sessions: &fakeSessions{values: make(map[string]*domain.Session)},
+		APITokens: &fakeTokens{values: make(map[string]*domain.APIToken)},
+		Roles:     fakeRoles{roles: map[string]*domain.Role{"owner": owner}},
+		Audit:     &fakeAudit{}, Clock: fixedClock{value: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)},
+		LoginRateLimitAttempts: 2, LoginRateLimitWindow: time.Minute,
+	})
+
+	for i := 0; i < 2; i++ {
+		if _, err := svc.Login(context.Background(), user.Email, "wrong password", "198.51.100.1", "test"); !errors.Is(err, domain.ErrUnauthorized) {
+			t.Fatalf("attempt %d error = %v, want ErrUnauthorized", i, err)
+		}
+	}
+	if _, err := svc.Login(context.Background(), user.Email, "correct password", "198.51.100.1", "test"); !errors.Is(err, domain.ErrRateLimited) {
+		t.Fatalf("third attempt error = %v, want ErrRateLimited even with correct credentials", err)
+	}
+	if _, err := svc.Login(context.Background(), user.Email, "correct password", "198.51.100.2", "test"); err != nil {
+		t.Fatalf("other IP should not be rate limited: %v", err)
+	}
+}
+
 func TestAPITokensAreBoundToRoleAndCanAuthenticate(t *testing.T) {
 	svc, users, tokens := newTestService(t)
 	role, _ := svc.roles.GetByName(context.Background(), "owner")
