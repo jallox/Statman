@@ -177,6 +177,8 @@ func (a *App) buildAuth(ctx context.Context) error {
 	a.auth = auth.NewService(auth.Deps{
 		Users: a.repos.Users, Sessions: a.repos.Sessions, APITokens: a.repos.APITokens,
 		Roles: a.repos.Roles, Audit: a.repos.Audit, Clock: a.clock,
+		LoginRateLimitAttempts: a.cfg.LoginRateLimitAttempts,
+		LoginRateLimitWindow:   time.Duration(a.cfg.LoginRateLimitWindowSecs) * time.Second,
 	})
 	if a.cfg.SeedAdminEmail == "" || a.cfg.SeedAdminPassword == "" {
 		return nil

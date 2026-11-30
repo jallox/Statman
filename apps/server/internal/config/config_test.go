@@ -40,6 +40,8 @@ func TestLoadDefaults(t *testing.T) {
 	assert.Empty(t, cfg.SeedAdminEmail)
 	assert.Empty(t, cfg.SeedAdminPassword)
 	assert.Equal(t, RoleAllInOne, cfg.Role)
+	assert.Equal(t, DefaultLoginRateLimitAttempts, cfg.LoginRateLimitAttempts)
+	assert.Equal(t, DefaultLoginRateLimitWindowSecs, cfg.LoginRateLimitWindowSecs)
 	assert.False(t, cfg.IsProduction())
 }
 
@@ -70,6 +72,8 @@ func TestLoadOverrides(t *testing.T) {
 	values[ssrfAllowPrivateKey] = "true"
 	values[autoMigrateKey] = "false"
 	values[roleKey] = "api"
+	values[loginRateLimitAttemptsKey] = "3"
+	values[loginRateLimitWindowSecsKey] = "30"
 
 	cfg, err := LoadFrom(lookupFrom(values))
 	require.NoError(t, err)
@@ -86,6 +90,8 @@ func TestLoadOverrides(t *testing.T) {
 	assert.True(t, cfg.SSRFAllowPrivate)
 	assert.False(t, cfg.AutoMigrate)
 	assert.Equal(t, RoleAPI, cfg.Role)
+	assert.Equal(t, 3, cfg.LoginRateLimitAttempts)
+	assert.Equal(t, 30, cfg.LoginRateLimitWindowSecs)
 }
 
 func TestLoadSeedAdmin(t *testing.T) {
@@ -116,6 +122,8 @@ func TestLoadValidationErrors(t *testing.T) {
 		{name: "invalid cors origin", mutate: func(v map[string]string) { v[corsAllowedOriginsKey] = "example.com" }},
 		{name: "zero scheduler tick", mutate: func(v map[string]string) { v[schedulerTickSecondsKey] = "0" }},
 		{name: "negative retention", mutate: func(v map[string]string) { v[retentionDaysKey] = "-1" }},
+		{name: "zero login rate limit attempts", mutate: func(v map[string]string) { v[loginRateLimitAttemptsKey] = "0" }},
+		{name: "negative login rate limit window", mutate: func(v map[string]string) { v[loginRateLimitWindowSecsKey] = "-1" }},
 		{name: "invalid role", mutate: func(v map[string]string) { v[roleKey] = "scheduler" }},
 		{name: "invalid bool", mutate: func(v map[string]string) { v[metricsEnabledKey] = "yes" }},
 		{name: "invalid int", mutate: func(v map[string]string) { v[schedulerTickSecondsKey] = "five" }},

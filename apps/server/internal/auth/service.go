@@ -25,6 +25,11 @@ type Deps struct {
 	Roles     domain.RoleRepository
 	Audit     domain.AuditRepository
 	Clock     domain.Clock
+
+	// LoginRateLimitAttempts and LoginRateLimitWindow cap login attempts per
+	// client IP. Leaving LoginRateLimitAttempts <= 0 disables the limiter.
+	LoginRateLimitAttempts int
+	LoginRateLimitWindow   time.Duration
 }
 
 type Service struct {
@@ -34,6 +39,8 @@ type Service struct {
 	roles     domain.RoleRepository
 	audit     domain.AuditRepository
 	clock     domain.Clock
+
+	loginLimiter *loginLimiter
 }
 
 type LoginResult struct {
@@ -45,11 +52,23 @@ type LoginResult struct {
 }
 
 func NewService(deps Deps) *Service {
-	return &Service{users: deps.Users, sessions: deps.Sessions, apiTokens: deps.APITokens, roles: deps.Roles, audit: deps.Audit, clock: deps.Clock}
+	return &Service{
+		users:        deps.Users,
+		sessions:     deps.Sessions,
+		apiTokens:    deps.APITokens,
+		roles:        deps.Roles,
+		audit:        deps.Audit,
+		clock:        deps.Clock,
+		loginLimiter: newLoginLimiter(deps.LoginRateLimitAttempts, deps.LoginRateLimitWindow),
+	}
 }
 
 func (s *Service) Login(ctx context.Context, email, password, ip, userAgent string) (LoginResult, error) {
 	email = normalizeEmail(email)
+	if !s.loginLimiter.allow(ip, s.now()) {
+		s.writeAudit(ctx, nil, "auth.login.ratelimited", "user", "", map[string]any{"email": email}, ip)
+		return LoginResult{}, domain.ErrRateLimited
+	}
 	user, err := s.users.GetByEmail(ctx, email)
 	if err != nil || !user.IsActive {
 		s.writeAudit(ctx, nil, "auth.login.failure", "user", "", map[string]any{"email": email}, ip)
