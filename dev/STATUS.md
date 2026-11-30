@@ -112,6 +112,20 @@ Formato:
    - Continue the quiet-console composition and only add a few cards; rejected because the user explicitly requested complete product structure and richer information presentation.
 - Decisión del master: approved (user provided the authoritative brief in this session).
 
+### 2026-11-30 master — Statmon visible branding rename
+- Qué:
+  - Replace user-facing `Statman` product text with `Statmon` in UI strings, browser title, CLI help, documentation, OpenAPI info metadata, public status page footer default, development seed labels and QA prose.
+  - Keep the Go module path, command and binary names, package names, filesystem paths, routes, environment variable names, database schema/defaults and metric names unchanged.
+- Por qué:
+  - The user requested the product name change and declined broader design or product work; this is a branding-only rename.
+- Impacto:
+  - No API operation, payload, database schema, environment variable or runtime behaviour changes.
+  - OpenAPI `info` metadata is documentation-only; generated server and client artifacts remain unchanged.
+  - The legacy database default workspace name stays `Statman`; renaming it requires a separate contract-approved migration proposal.
+- Alternativa:
+  - Rename module paths, binary, environment variables and database defaults too; rejected because it would break the frozen contracts and existing deployments.
+- Decisión del master: approved (user explicitly requested the `Statmon` name and scoped the work to the rename only).
+
 ## 3. Decisiones registradas
 
 | Fecha | Decisión | Motivo |
