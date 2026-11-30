@@ -735,6 +735,23 @@ Añade una entrada al terminar tu tarea:
   - Remaining `Statman` occurrences are the frozen database default and its tests plus this STATUS record; they intentionally document the legacy contract.
   - Fresh installations keep the legacy workspace display name until a contract-approved migration or settings change is applied.
 
+### 2026-11-30 master — deployment guide done
+- Entregado:
+  - `docs/DEPLOYMENT.md` with local Compose setup, binary workflow, production environment checklist, first-owner bootstrap, verification commands, upgrade and backup procedure, Render blueprint, GitHub Actions deploy hook pattern, and Vercel/Cloudflare fit analysis.
+  - Root `README.md` now links the deployment guide.
+- Comandos ejecutados:
+  - `git diff --check` → OK.
+  - Document links checked against the repository layout.
+- Decisiones dentro del scope:
+  - Documentation-only change; no runtime code, contract, environment variable or workflow file was modified.
+  - Render is documented as the supported PaaS path; Vercel and Cloudflare are documented as front-door or proxy options because River needs a persistent process.
+- Handoff:
+  - `devops`: if a managed deployment is adopted, promote the blueprint and deploy job from the guide into real repository files.
+  - `master`: revisit the workspace-name migration proposal when product branding must also change stored data.
+- Riesgos / deuda:
+  - Render plan and domain values in the guide are examples and must be replaced per installation.
+  - Deployment hooks and secrets remain outside version control.
+
 ## 6. Notas del orquestador
 
 - Olas y dependencias: ver `README.md` §5.

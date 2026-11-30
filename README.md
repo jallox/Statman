@@ -135,6 +135,7 @@ More detail:
 - [`dev/01-architecture.md`](dev/01-architecture.md) — components, layers and dependency rules.
 - [`dev/02-conventions.md`](dev/02-conventions.md) — code, API, database and testing conventions.
 - [`dev/03-contracts.md`](dev/03-contracts.md) — frozen domain types, ports, endpoints and environment contract.
+- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — local setup, production operations and deployment options.
 - [`docs/adr/`](docs/adr) — architecture decision records.
 
 ## Repository Layout
