@@ -810,6 +810,50 @@ Añade una entrada al terminar tu tarea:
     límite. Aceptable para el tamaño de despliegue actual (panel de administración de un self-host),
     pero a vigilar si se pasa a multi-tenant con mucho tráfico público.
 
+### 2026-11-30 contributor — golangci-lint findings cleared
+- Entregado:
+  - `golangci-lint`/`gosec`/`staticcheck` seguían "sin instalar en el entorno de revisión" en cada
+    entrada desde 2026-11-12. El PR #1 de este trabajo disparó la Action `Lint` de GitHub sobre
+    `master` (run 46455619158) y expuso los hallazgos reales, con archivo y línea exactos — ya no hace
+    falta adivinar ni instalar la herramienta localmente. Corregidos los 9:
+    - `apps/server/internal/api/fakes_test.go`: ~30 variables locales llamadas `copy` (redefinían el
+      builtin) renombradas a `cloned` en todo el archivo (`redefines-builtin-id`).
+    - `apps/server/internal/statuspage/handler.go`: campo/parámetro `max` de `pageCache` renombrado a
+      `maxEntries` (`redefines-builtin-id`).
+    - `apps/server/internal/statuspage/render.go` y `apps/server/internal/platform/migrate/migrate.go`:
+      comentario de justificación sobre los imports en blanco (`_ "time/tzdata"`, `_ "pgx/v5/stdlib"`)
+      (`blank-imports`).
+    - `apps/server/internal/scheduler/worker.go`: `advisoryKey` comentado y marcado
+      `#nosec G115` — la clave de `pg_advisory_lock` es un bigint opaco, el signo no importa.
+    - `apps/server/internal/store/mapping.go`: nuevo `clampToInt32` que satura en vez de truncar
+      silenciosamente; usado por `toInt32` e `intPtrToInt32Ptr` (`G115` ×2).
+    - `apps/server/internal/store/results.go`: la comparación de paginación ahora convierte `pageSize`
+      a `int` (ensanchamiento seguro) en vez de `len(rows)` a `int32` (`G115`).
+    - `apps/server/internal/statuspage/render.go`: `template.CSS(stylesheet)` marcado `#nosec G203` —
+      el CSS viene de `//go:embed`, no de entrada de usuario.
+    - `apps/server/internal/config/config.go`: `seedAdminPasswordKey` marcado `#nosec G101` — es el
+      nombre de una variable de entorno, no una credencial (falso positivo del regex de `gosec`).
+- Comandos ejecutados:
+  - `gofmt -w` en los archivos tocados → OK.
+  - `go build ./...`, `go vet ./...`, `go test ./...` → OK.
+  - No se instaló `golangci-lint` localmente (bloqueado por política de la sandbox de esta sesión para
+    herramientas de terceros no declaradas en el repo); la verificación real quedó en manos de la
+    Action de GitHub sobre el propio PR.
+- Decisiones dentro del scope:
+  - Se prefirió saturar (`clampToInt32`) en vez de poner `#nosec` a los dos `G115` de `mapping.go`,
+    porque son conversiones genéricas sin cota previa (a diferencia de `clampLimit`, que gosec no
+    marcó porque ya acota el valor antes de convertir).
+  - No se tocó `clampLimit` (línea con `int32(limit)` ya acotada por el propio código, sin marcar por
+    `gosec`): no había nada que arreglar ahí.
+- Handoff:
+  - `master`: con esto no debería quedar ningún hallazgo de `golangci-lint` pendiente sobre `master`
+    una vez se fusione este PR; la Action `Lint` del propio PR lo confirmará en cuanto se apruebe su
+    ejecución (los workflows de un fork externo requieren aprobación manual del mantenedor).
+- Riesgos / deuda:
+  - Ninguno nuevo. Si `golangci-lint` añade reglas nuevas en el futuro, estos hallazgos eran los únicos
+    visibles en el run de referencia (46455619158); no se auditó el repo entero con la herramienta en
+    local.
+
 ## 6. Notas del orquestador
 
 - Olas y dependencias: ver `README.md` §5.

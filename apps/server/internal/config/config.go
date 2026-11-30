@@ -53,7 +53,7 @@ const (
 	ssrfAllowPrivateKey         = "STATMAN_SSRF_ALLOW_PRIVATE"
 	autoMigrateKey              = "STATMAN_AUTO_MIGRATE"
 	seedAdminEmailKey           = "STATMAN_SEED_ADMIN_EMAIL"
-	seedAdminPasswordKey        = "STATMAN_SEED_ADMIN_PASSWORD"
+	seedAdminPasswordKey        = "STATMAN_SEED_ADMIN_PASSWORD" // #nosec G101 -- this is an env var name, not a credential.
 	roleKey                     = "STATMAN_ROLE"
 	loginRateLimitAttemptsKey   = "STATMAN_LOGIN_RATE_LIMIT_ATTEMPTS"
 	loginRateLimitWindowSecsKey = "STATMAN_LOGIN_RATE_LIMIT_WINDOW_SECONDS"

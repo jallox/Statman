@@ -111,5 +111,7 @@ func (l *advisoryLocker) TryLock(ctx context.Context, monitorID uuid.UUID) (func
 }
 
 func advisoryKey(monitorID uuid.UUID) int64 {
-	return int64(binary.BigEndian.Uint64(monitorID[:8]))
+	// pg_advisory_lock takes a bigint; only the bit pattern needs to be stable
+	// and unique per monitor, so wrapping into the negative range is fine.
+	return int64(binary.BigEndian.Uint64(monitorID[:8])) // #nosec G115 -- opaque lock key, sign doesn't matter.
 }
