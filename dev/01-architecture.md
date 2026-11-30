@@ -4,7 +4,7 @@
 
 ## 1. Visión
 
-Statman es una plataforma open source, self-hosted y altamente configurable para monitorizar el
+Statmon es una plataforma open source, self-hosted y altamente configurable para monitorizar el
 estado de servicios. Combina lo mejor de Atlassian Statuspage (páginas públicas, incidencias,
 mantenimientos, suscriptores) con HetrixTools (checks multi-protocolo, agentes, uptime y alertas).
 

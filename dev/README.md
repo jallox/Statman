@@ -1,6 +1,6 @@
-# Statman — Protocolo de desarrollo multiagente
+# Statmon — Protocolo de desarrollo multiagente
 
-Este directorio es el **contrato de trabajo** entre los agentes que construyen Statman en paralelo.
+Este directorio es el **contrato de trabajo** entre los agentes que construyen Statmon en paralelo.
 Ningún agente debe improvisar arquitectura: si algo no está aquí, se propone en `STATUS.md` y lo
 aprueba el agente maestro.
 

@@ -20,7 +20,7 @@ describe("protected routes", () => {
 
     renderApp(<App />, { route: "/monitors" });
 
-    expect(await screen.findByRole("heading", { name: "Sign in to Statman" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Sign in to Statmon" })).toBeInTheDocument();
     expect(requestedMonitors).toBe(false);
   });
 });

@@ -261,7 +261,7 @@ Añade una entrada al terminar tu tarea:
   - Do not run `go get -u`: newer transitive versions (otel, grpc, x/*) require Go 1.24–1.26.
     Keep the pinned versions for the Go 1.23 contract.
   - `STATMAN_AUTO_MIGRATE` defaults to `true`, so a normal `serve` needs a reachable DB.
-  - Metrics registry only exposes Statman metrics (no Go/process collectors yet).
+  - Metrics registry only exposes Statmon metrics (no Go/process collectors yet).
   - `buildStores/buildAuth/buildScheduler/buildAPI` are intentional no-ops until Wave 2.
   - No `app` package tests yet; health/readiness behaviour was verified by process smoke test.
 
@@ -710,6 +710,30 @@ Añade una entrada al terminar tu tarea:
   - Las métricas de uptime del listado dependen de una petición adicional por monitor en la página actual; la caché y el tamaño de página mitigan el coste.
   - El gráfico de latencia usa una muestra acotada de ocho monitores; no es un agregado histórico de toda la flota.
   - La deuda previa de rate limit de login, `SessionInfo` y lint de Go permanece sin cambios.
+
+### 2026-11-30 master — Statmon branding rename done
+- Entregado:
+  - Product-facing name changed from `Statman` to `Statmon` in dashboard title/login copy, public status page footer, CLI help, OpenAPI info metadata, README/dev docs, ADR prose, development seed labels and QA documentation.
+  - Golden HTML fixtures regenerated; statuspage test helper now normalizes CRLF and trailing whitespace so fixtures are stable on Windows.
+  - Group `<details>` markup and stale composition assertions aligned with the currently committed status page template.
+- Comandos ejecutados:
+  - `gofmt -w` en archivos Go modificados → OK.
+  - `$env:UPDATE_GOLDEN='1'; go test ./apps/server/internal/statuspage/... -run TestHTMLGoldenFiles; Remove-Item Env:UPDATE_GOLDEN` → OK.
+  - `go test ./apps/server/internal/statuspage/... -count=1` → OK.
+  - `git diff --check`, `go build ./...`, `go test ./...`, `go vet ./...` → OK.
+  - `pnpm --dir apps/web build` → OK.
+  - `pnpm --dir apps/web test` → 11/11 OK.
+  - `pnpm --dir apps/web lint` → 0 errores, 5 warnings preexistentes de `react-refresh/only-export-components`.
+- Decisiones dentro del scope:
+  - Renamed only visible product text; module path, binary path, package names, routes, environment variables, database schema and metric names remain unchanged.
+  - OpenAPI change is limited to `info` metadata; generated server/client artifacts do not embed those strings and were not hand-edited.
+  - The legacy `workspace_settings.name` database default remains `Statman` to avoid a schema migration; changing it requires a separate approved contract proposal.
+- Handoff:
+  - `qa`: re-run the browser suite with credentials when available; the rename affects login headings and the public footer.
+  - `master`: decide later whether a data migration should rename existing workspace names to `Statmon`.
+- Riesgos / deuda:
+  - Remaining `Statman` occurrences are the frozen database default and its tests plus this STATUS record; they intentionally document the legacy contract.
+  - Fresh installations keep the legacy workspace display name until a contract-approved migration or settings change is applied.
 
 ## 6. Notas del orquestador
 

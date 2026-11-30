@@ -5,7 +5,7 @@
 
 ## Context
 
-Statman must be easy to self-host and easy to extend. Splitting the API, scheduler, status
+Statmon must be easy to self-host and easy to extend. Splitting the API, scheduler, status
 page and notifier into separate deployable services in the MVP would add operational cost
 (message broker, service discovery, distributed tracing) before the product has validated
 its core workflows.

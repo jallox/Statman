@@ -73,7 +73,7 @@ Reglas:
   `<caption>`, no depender solo del color (texto de estado).
 - Barras de uptime: 90 bloques con `title`/`aria-label` por día; tooltip nativo.
 - Estado: badge con texto (`Operational`, `Degraded`, `Outage`, `Unknown`) + color.
-- Pie: “Powered by Statman” configurable (branding), última actualización en timezone del workspace.
+- Pie: “Powered by Statmon” configurable (branding), última actualización en timezone del workspace.
 
 ## 8. JSON público
 

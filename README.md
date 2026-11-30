@@ -1,10 +1,10 @@
-# Statman
+# Statmon
 
-Statman is a self-hosted, open-source platform for monitoring services and publishing their status. It combines multi-protocol checks with public status pages, role-based access control, API tokens, audit logging and scheduled uptime tracking in a single deployable service.
+Statmon is a self-hosted, open-source platform for monitoring services and publishing their status. It combines multi-protocol checks with public status pages, role-based access control, API tokens, audit logging and scheduled uptime tracking in a single deployable service.
 
-Statman is licensed under the [GNU AGPL v3](LICENSE).
+Statmon is licensed under the [GNU AGPL v3](LICENSE).
 
-> Statman is an MVP under active development. The module boundaries, contracts and deployment are stable; product features continue to land wave by wave. See [`dev/STATUS.md`](dev/STATUS.md) for current progress.
+> Statmon is an MVP under active development. The module boundaries, contracts and deployment are stable; product features continue to land wave by wave. See [`dev/STATUS.md`](dev/STATUS.md) for current progress.
 
 ## Features
 
@@ -52,12 +52,12 @@ docker compose --env-file .env -f deploy/docker-compose.yml down
 
 ### Production notes
 
-Before exposing Statman publicly:
+Before exposing Statmon publicly:
 
 - Set `STATMAN_ENV=production`, a random `STATMAN_SESSION_SECRET` of at least 32 bytes, a strong
   `STATMAN_POSTGRES_PASSWORD`, and `STATMAN_PUBLIC_URL` to the public HTTPS URL.
 - Keep `STATMAN_COOKIE_SECURE=true` (the production default) and terminate TLS in a reverse proxy.
-  Expose only the Statman HTTP port; do not publish PostgreSQL.
+  Expose only the Statmon HTTP port; do not publish PostgreSQL.
 - Bootstrap the first owner once with `STATMAN_ENV=development` and
   `STATMAN_SEED_ADMIN_EMAIL`/`STATMAN_SEED_ADMIN_PASSWORD`, then remove the seed variables and
   restart with `STATMAN_ENV=production`. The seed password is intentionally rejected in production.
@@ -205,4 +205,4 @@ Read [`dev/README.md`](dev/README.md) and [`dev/00-master-agent.md`](dev/00-mast
 
 ## License
 
-Statman is distributed under the [GNU Affero General Public License v3.0](LICENSE). If you run a modified version as a network service, you must offer its corresponding source to users interacting with it.
+Statmon is distributed under the [GNU Affero General Public License v3.0](LICENSE). If you run a modified version as a network service, you must offer its corresponding source to users interacting with it.

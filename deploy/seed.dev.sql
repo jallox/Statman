@@ -1,4 +1,4 @@
--- Statman development seed. Safe to run multiple times after migrations.
+-- Statmon development seed. Safe to run multiple times after migrations.
 
 INSERT INTO monitor_groups (name, description, sort_order)
 SELECT 'Demo', 'Example monitors for local development', 0
@@ -38,7 +38,7 @@ VALUES (
     'Demo',
     'demo',
     true,
-    '{"title":"Statman Demo","description":"Demo status page","show_uptime":true,"uptime_days":90}'::jsonb
+    '{"title":"Statmon Demo","description":"Demo status page","show_uptime":true,"uptime_days":90}'::jsonb
 )
 ON CONFLICT (slug) DO NOTHING;
 

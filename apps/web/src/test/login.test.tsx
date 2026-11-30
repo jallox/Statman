@@ -46,7 +46,7 @@ describe("login flow", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/login" });
 
-    expect(await screen.findByRole("heading", { name: "Sign in to Statman" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Sign in to Statmon" })).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Email"), "owner@example.com");
     await user.type(screen.getByLabelText("Password"), "correct-horse");
@@ -81,7 +81,7 @@ describe("login flow", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/login" });
 
-    await screen.findByRole("heading", { name: "Sign in to Statman" });
+    await screen.findByRole("heading", { name: "Sign in to Statmon" });
     await user.type(screen.getByLabelText("Email"), "owner@example.com");
     await user.type(screen.getByLabelText("Password"), "wrong-password");
     await user.click(screen.getByRole("button", { name: "Sign in" }));

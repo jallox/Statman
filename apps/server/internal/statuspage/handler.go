@@ -21,7 +21,7 @@ const (
 	DefaultCacheTTL           = 30 * time.Second
 	DefaultCacheMaxEntries    = 256
 	DefaultAutoRefreshSeconds = 60
-	DefaultPoweredBy          = "Powered by Statman"
+	DefaultPoweredBy          = "Powered by Statmon"
 	successCacheControl       = "public, max-age=30, stale-while-revalidate=30"
 )
 

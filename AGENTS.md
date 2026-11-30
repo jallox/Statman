@@ -14,7 +14,7 @@ Ensure that the content below the three lines explain other AI agents how to und
 
 --- CUSTOM AGENTS.md CONTENT GOES UNDER THIS LINE ---
 
-Statman is a self-hosted service-monitoring platform. It is a Go modular monolith with a React
+Statmon is a self-hosted service-monitoring platform. It is a Go modular monolith with a React
 dashboard embedded into the server binary. PostgreSQL is the source of truth; River uses the same
 database for scheduled work. Keep the domain independent from HTTP, SQL and infrastructure, and
 keep `pkg/checkers` reusable without imports from `apps/server/internal`.

@@ -1,6 +1,6 @@
-# Statman QA suites
+# Statmon QA suites
 
-This directory owns the cross-module verification for Statman. Product packages keep their unit
+This directory owns the cross-module verification for Statmon. Product packages keep their unit
 tests; these suites cover the seams: database migrations, store transitions, auth, scheduler,
 retention, status page rendering, the HTTP contract, browser flows and load.
 
@@ -14,7 +14,7 @@ import internal packages, so integration tests only import `statman/apps/server/
 |---|---|
 | Contract | Go toolchain only |
 | Integration | Go toolchain + a working Docker daemon (testcontainers runs `postgres:16-alpine`) |
-| E2E | Node.js 20+, `npm`, Playwright browsers, a running Statman server and a seeded admin |
+| E2E | Node.js 20+, `npm`, Playwright browsers, a running Statmon server and a seeded admin |
 | Load | [`k6`](https://k6.io/docs/get-started/installation/) |
 
 If Docker is unavailable, integration tests call `testcontainers.SkipIfProviderIsNotHealthy` and
@@ -66,7 +66,7 @@ npm test
 ```
 
 By default run from `tests/e2e` (so relative paths in `playwright.config.ts` resolve correctly).
-The config starts the local fixture server and, unless `STATMAN_E2E_AUTOSTART=0`, starts the Statman
+The config starts the local fixture server and, unless `STATMAN_E2E_AUTOSTART=0`, starts the Statmon
 server with `go run ./apps/server/cmd/statman serve`. Existing servers are reused.
 
 Environment variables:

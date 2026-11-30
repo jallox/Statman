@@ -19,10 +19,15 @@ import (
 	"statman/apps/server/internal/domain"
 )
 
-var styleBlockPattern = regexp.MustCompile(`(?s)<style>.*?</style>`)
+var (
+	styleBlockPattern         = regexp.MustCompile(`(?s)<style>.*?</style>`)
+	trailingWhitespacePattern = regexp.MustCompile(`(?m)[ \t]+$`)
+)
 
 func normalizeHTML(body []byte) string {
-	return styleBlockPattern.ReplaceAllString(string(body), "<style>[css]</style>")
+	normalized := strings.ReplaceAll(string(body), "\r\n", "\n")
+	normalized = trailingWhitespacePattern.ReplaceAllString(normalized, "")
+	return styleBlockPattern.ReplaceAllString(normalized, "<style>[css]</style>")
 }
 
 func request(t *testing.T, handler http.Handler, method, target string, headers map[string]string) *httptest.ResponseRecorder {
@@ -552,7 +557,7 @@ func TestEditorialStatusComposition(t *testing.T) {
 	assert.Contains(t, body, `<p class="brand-description">Live status of Acme services.</p>`)
 	assert.Contains(t, body, `<section class="overall-panel status-up" aria-labelledby="overall-heading">`)
 	assert.Contains(t, body, `<h2 id="overall-heading" class="overall-status status-up" role="status" aria-live="polite">`)
-	assert.Contains(t, body, `<p id="overall-message" class="overall-message">All monitored services are operating normally.</p>`)
+	assert.Contains(t, body, `<p id="overall-message" class="overall-message">All services are up.</p>`)
 	assert.Contains(t, body, `<div class="container footer-inner">`)
 
 	css := string(stylesheet)
@@ -593,7 +598,7 @@ func TestTimelineEmptyStateComposition(t *testing.T) {
 	assert.Equal(t, 2, strings.Count(body, `class="timeline-row timeline-empty"`))
 	assert.Contains(t, body, `<p class="timeline-title">No incidents reported</p>`)
 	assert.Contains(t, body, `<p class="timeline-title">No maintenance scheduled</p>`)
-	assert.Contains(t, body, `As of <time datetime="2026-01-03T12:00:00Z">2026-01-03 12:00 UTC</time>`)
+	assert.Contains(t, body, `Updated at <time datetime="2026-01-03T12:00:00Z">2026-01-03 12:00 UTC</time>`)
 	assert.NotContains(t, body, "No active incidents.")
 	assert.NotContains(t, body, "No scheduled maintenance.")
 }

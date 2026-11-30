@@ -5,7 +5,7 @@
 
 ## Context
 
-Statman targets teams that self-host their own monitoring instance. Multi-tenancy adds
+Statmon targets teams that self-host their own monitoring instance. Multi-tenancy adds
 authorisation complexity, per-tenant isolation in every query and a heavier onboarding flow.
 The product does not yet need to serve several independent organisations from one installation.
 

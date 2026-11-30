@@ -2,7 +2,7 @@
   "name": "statman-e2e",
   "private": true,
   "version": "0.0.0",
-  "description": "Playwright end-to-end tests for the Statman dashboard and public status page.",
+  "description": "Playwright end-to-end tests for the Statmon dashboard and public status page.",
   "scripts": {
     "test": "playwright test",
     "test:headed": "playwright test --headed",

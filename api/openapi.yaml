@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: Statman API
+  title: Statmon API
   version: 1.0.0
   description: |
-    Statman is a self-hosted service monitoring platform. This document is the
+    Statmon is a self-hosted service monitoring platform. This document is the
     authoritative HTTP contract for the dashboard, the public status page and
     API clients.
 
@@ -17,7 +17,7 @@ info:
     name: AGPL-3.0
 servers:
   - url: /
-    description: Same origin as the Statman server.
+    description: Same origin as the Statmon server.
 tags:
   - name: Auth
     description: Login, logout, current session and password changes.

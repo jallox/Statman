@@ -31,7 +31,7 @@ func main() {
 func newRootCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:           "statman",
-		Short:         "Statman monitoring server",
+		Short:         "Statmon monitoring server",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          cobra.NoArgs,
@@ -46,7 +46,7 @@ func newRootCommand() *cobra.Command {
 func newServeCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "serve",
-		Short: "Start the Statman server",
+		Short: "Start the Statmon server",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runServe(cmd.Context())

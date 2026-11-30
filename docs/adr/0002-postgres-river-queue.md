@@ -5,7 +5,7 @@
 
 ## Context
 
-Statman needs durable, concurrent check execution with a guarantee that a monitor never has
+Statmon needs durable, concurrent check execution with a guarantee that a monitor never has
 two checks in flight at the same time. Adding Redis as a mandatory dependency would increase
 the self-hosted footprint and the number of failure modes.
 

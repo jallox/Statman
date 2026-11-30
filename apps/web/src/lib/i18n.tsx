@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 export type Locale = "en" | "es";
 
 const en = {
-  "app.name": "Statman",
+  "app.name": "Statmon",
   "app.tagline": "Service monitoring",
   "nav.overview": "Overview",
   "nav.monitors": "Monitors",
@@ -74,7 +74,7 @@ const en = {
   "status.up": "Up",
   "status.degraded": "Degraded",
   "status.down": "Down",
-  "login.title": "Sign in to Statman",
+  "login.title": "Sign in to Statmon",
   "login.subtitle": "Monitor your services from a single dashboard.",
   "login.email": "Email",
   "login.password": "Password",
@@ -398,7 +398,7 @@ const en = {
 export type TranslationKey = keyof typeof en;
 
 const es: Record<TranslationKey, string> = {
-  "app.name": "Statman",
+  "app.name": "Statmon",
   "app.tagline": "Monitorización de servicios",
   "nav.overview": "Resumen",
   "nav.monitors": "Monitores",
@@ -469,7 +469,7 @@ const es: Record<TranslationKey, string> = {
   "status.up": "Operativo",
   "status.degraded": "Degradado",
   "status.down": "Caído",
-  "login.title": "Inicia sesión en Statman",
+  "login.title": "Inicia sesión en Statmon",
   "login.subtitle": "Monitoriza tus servicios desde un único panel.",
   "login.email": "Correo electrónico",
   "login.password": "Contraseña",

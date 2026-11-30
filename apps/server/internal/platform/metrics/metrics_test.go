@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestMetricsExposeStatmanSeries(t *testing.T) {
+func TestMetricsExposeStatmonSeries(t *testing.T) {
 	m := New()
 	m.ChecksTotal.WithLabelValues("http", "up").Inc()
 	m.CheckDuration.WithLabelValues("http").Observe(0.12)

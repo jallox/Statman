@@ -21,7 +21,7 @@ const server = http.createServer((request, response) => {
 });
 
 server.listen(port, host, () => {
-  process.stdout.write(`Statman e2e fixture listening on http://${host}:${port}/health\n`);
+  process.stdout.write(`Statmon e2e fixture listening on http://${host}:${port}/health\n`);
 });
 
 const shutdown = () => server.close(() => process.exit(0));

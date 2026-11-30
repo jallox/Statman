@@ -1,4 +1,4 @@
-// Package qa provides the public integration-test harness for Statman.
+// Package qa provides the public integration-test harness for Statmon.
 //
 // The reusable harness lives inside apps/server so it can import internal
 // packages while remaining importable from tests/integration. The concrete
